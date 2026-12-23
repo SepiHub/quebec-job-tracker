@@ -1,4 +1,4 @@
-import {FIELD_NAMES} from "./background.js";
+import {FIELD_NAMES, fit} from "./background.js";
 import {score, EDUCATION} from "./scoring.js";
 import {readFile, checkText, suggest} from "./cv.js";
 
@@ -38,7 +38,20 @@ const daysAgo = d => Math.round((Date.parse(today()) - Date.parse(d)) / 864e5);
 const ago = d => { const n = daysAgo(d); return n <= 0 ? "Today" : n === 1 ? "Yesterday" : n + " days ago"; };
 const nice = t => t ? t[0].toUpperCase() + t.slice(1) : "";
 const money = n => "$" + Math.round(n).toLocaleString("en-CA");
-const pay = j => !j.pay_low ? "Pay unclear" : (j.pay_high > j.pay_low ? money(j.pay_low) + " to " : "") + money(j.pay_high) + " a year";
+const range = (low, high, show) => high > low ? `${show(low)} to ${show(high)}` : show(high);
+const hourly = n => "$" + (Number.isInteger(n) ? n : n.toFixed(2));
+// The yearly figure, then how it was worked out and how it compares.
+function pay(j) {
+  if (!j.pay_low) return ["Pay not listed"];
+  const year = range(j.pay_low, j.pay_high, money) + " a year";
+  if (j.pay_guess) return ["Estimated " + year, "no pay in the ad, so this is the usual range for this kind of job"];
+  return [(j.rate ? "About " : "") + year, j.rate && range(...j.rate, hourly) + " an hour" + (j.hours ? `, ${range(...j.hours, String)} hours a week` : ""), versus(j)].filter(Boolean);
+}
+function versus(j) {
+  if (j.versus == null) return "";
+  return Math.abs(j.versus) < 5 ? "usual pay for this kind of job" : `${Math.abs(j.versus)}% ${j.versus > 0 ? "more" : "less"} than usual`;
+}
+const payLine = j => { const [main, ...rest] = pay(j); return el("div", {className:"pay"}, el("strong", {textContent:main}), rest.length ? " · " + rest.join(" · ") : ""); };
 const say = t => $("status").textContent = t;
 
 function logJob(j) {
@@ -60,7 +73,7 @@ let view = [];
 function card(j) {
   const odds = el("span", {className:"odds o-" + j.odds.split(" ")[0], textContent:"Odds: " + j.odds.toLowerCase()});
   const chips = (list, cls, tip) => list.map(s => el("span", {className:"chip " + cls, textContent:s, title:tip}));
-  const facts = [j.employer, j.place !== j.city ? `${j.place} (listed in ${j.city})` : j.city, j.km != null && (j.km ? j.km + " km" : "In Lévis"), j.work, pay(j), ago(j.posted)].filter(Boolean).join(" · ");
+  const facts = [j.employer, j.place !== j.city ? `${j.place} (listed in ${j.city})` : j.city, j.km != null && (j.km ? j.km + " km" : "In Lévis"), j.work, ago(j.posted)].filter(Boolean).join(" · ");
   const asks = [j.years != null && (j.years ? j.years + "+ years" : "No experience needed"), EDUCATION[j.education], j.french && "French", j.english && "English"].filter(Boolean).join(", ");
   const notes = el("textarea", {value:j.notes, placeholder:"Notes: who you talked to, follow-up date…"}); notes.setAttribute("aria-label", "Notes");
   const status = el("select", {}, ...[["","Not logged"],["saved","Saved"],["applied","Applied"],["interview","Interview"],["offer","Offer"],["rejected","Rejected"],["hidden","Hide"]].map(([v,t]) => el("option", {value:v, textContent:t}))); status.value = j.status; status.setAttribute("aria-label", "Status");
@@ -71,6 +84,7 @@ function card(j) {
     el("div", {},
       el("h2", {textContent:nice(j.source_title || j.title)}),
       el("div", {className:"soft facts", textContent:facts}),
+      payLine(j),
       el("div", {className:"small", textContent:"Field: " + j.field}),
       asks && el("div", {className:"small", textContent:"Asks for: " + asks}),
       el("div", {className:"chips"}, ...!ready() ? chips(Object.keys(j.skills), "", "Mentioned in the ad") : [], ...chips(j.have, "have", "You have this"), ...chips(j.partial, "part", "You know something close"), ...chips(j.missing, "miss", "Not in your profile")),
@@ -109,6 +123,34 @@ function drawFields(jobs) {
   }));
 }
 
+// Recent jobs with something going for them: a good match, better pay than usual
+// for that kind of job, or work from home. With a CV, only fields that suit it.
+const NEW_DAYS = 7, PICKS = 4, POOR_PAY = -15;
+function perks(j) {
+  const found = [];
+  if (ready() && j.match >= GOOD) found.push([`${j.match}% match`, 1 + j.match / 50]);
+  if (j.versus >= 10) found.push([`Pays ${j.versus}% more than usual`, j.versus / 25]);
+  if (j.work !== "On site" && j.work !== "Not stated") found.push([j.work === "Remote" ? "Fully remote" : j.work, 0.7]);
+  return found;
+}
+function drawPicks(jobs) {
+  const seen = new Set();
+  const suits = j => !ready() || (!["Long shot", "Not enough info"].includes(j.odds) && (j.match >= GOOD || (j.match >= 40 && fit(j.field, profile.background) !== 0)));
+  const list = jobs.filter(j => !j.status && !j.closed && daysAgo(j.posted) <= NEW_DAYS && !(j.versus <= POOR_PAY) && suits(j))
+    .map(j => ({j, found:perks(j)})).filter(p => p.found.length)
+    .map(p => ({...p, points:p.found.reduce((sum, [, points]) => sum + points, 0) + (ready() ? p.j.match / 50 : 0) - daysAgo(p.j.posted) / 14}))
+    .sort((a,b) => b.points - a.points)
+    .filter(({j}) => { const key = (j.title + j.employer).toLowerCase(); return !seen.has(key) && seen.add(key); }).slice(0, PICKS);
+  $("picksNote").textContent = !list.length ? `Nothing from the last ${NEW_DAYS} days stands out with these filters.`
+    : `From the last ${NEW_DAYS} days, using the filters above: ${ready() ? "good matches, better pay or work from home, in fields that suit your CV" : "better pay than usual or work from home. Add your CV to get picks that suit you"}.`;
+  const wider = el("button", {textContent:list.length ? "See more from all of Quebec" : "Look in all of Quebec", onclick:() => { $("area").value = "all"; draw(); }});
+  $("picks").replaceChildren(...list.map(({j, found}) => el("article", {className:"pick-job"},
+    el("h3", {}, el("a", {href:/^https:/.test(j.url) ? j.url : "#", target:"_blank", rel:"noopener noreferrer", textContent:nice(j.title)})),
+    el("div", {className:"soft", textContent:[j.employer, j.place, j.km != null && (j.km ? j.km + " km" : "In Lévis"), ago(j.posted)].filter(Boolean).join(" · ")}),
+    payLine(j.versus >= 10 ? {...j, versus:null} : j), el("div", {className:"chips"}, ...found.map(([text]) => el("span", {className:"chip have", textContent:text})))) ),
+    ...list.length < PICKS && $("area").value !== "all" ? [wider] : []);
+}
+
 function drawElsewhere(name) {
   const [words, slug] = SEARCHES[name] || ["", ""], typed = $("q").value.trim(), q = typed || words, near = +$("area").value;
   const link = (base, values) => base + "?" + new URLSearchParams(values);
@@ -138,6 +180,7 @@ function draw() {
       && (f.odds === "all" || RANK[j.odds] >= +f.odds) && (!+f.match || (j.match ?? 0) >= +f.match)
       && (f.mine === "open" ? j.status !== "hidden" : f.mine === "new" ? !j.status : j.status === f.mine);
   });
+  drawPicks(jobs);
   drawFields(jobs);
   if (field) jobs = jobs.filter(j => j.field === field);
   const by = {match:(a,b) => (b.match ?? -1) - (a.match ?? -1), posted:(a,b) => b.posted.localeCompare(a.posted), pay:(a,b) => (b.pay_high || 0) - (a.pay_high || 0)};

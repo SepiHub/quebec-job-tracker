@@ -37,6 +37,8 @@ textarea{width:100%;min-height:60px}
 @media(max-width:700px){.job.plain{grid-template-columns:1fr}.job{grid-template-columns:64px 1fr}.side{grid-column:1/-1;width:auto;flex-direction:row}.side>*{flex:1;align-self:center}}
 
 fieldset{border:0;padding:0;margin:16px 0 0}legend{font-weight:600;padding:0}.skills{margin:6px 0}
+.pay{margin:2px 0}.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:10px}.picks>button{justify-self:start;align-self:center}
+.pick-job{background:var(--card);border:1px solid var(--accent);border-radius:16px;padding:16px 20px}.pick-job h3{margin:0;font-size:17px;line-height:1.35}
 .top{display:flex;flex-wrap:wrap;gap:8px}
 .wrap{max-width:1280px}h1{font-size:34px;letter-spacing:-.02em}
 .panel,.field{border-color:transparent;border-radius:16px}button,select,input,textarea,.pick,.side a,.site{border-radius:999px;background-color:var(--control)}textarea{border-radius:14px}
@@ -48,3 +50,4 @@ button.field{border-radius:16px;background:var(--card)}.best{background:var(--ac
 .match b{font-size:32px;color:var(--accent)}.bar{height:7px}
 @media(min-width:900px){#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}#list>:not(.job){grid-column:1/-1}
 .job{margin:0;grid-template-columns:80px minmax(0,1fr);grid-template-rows:1fr auto}.side{grid-column:1/-1;width:auto;flex-direction:row;align-items:center}.side>*{flex:1}.side .odds{flex:none}}
+@media(max-width:700px){.picks{grid-template-columns:minmax(0,1fr)}}

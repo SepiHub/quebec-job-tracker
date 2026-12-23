@@ -8,6 +8,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 
 from collect import MASS_TOWNS, ROOT, SITE, connect
+from pay import pay_facts
 from read_ads import analyse, rules
 
 OUT = ROOT / "docs" / "data" / "jobs.json"
@@ -45,12 +46,13 @@ def open_jobs(db, today=None):
             seen[key]["copies"] += 1
             continue
         link = row["apply_url"] or ""
+        facts = analyse(dict(row))
         job = {
             "id": row["id"], "title": repair(row["source_title"] or row["title"]), "employer": repair(row["employer"]),
             "city": row["city"], "posted": row["posted"], "expires": row["expires"],
-            "pay_low": row["pay_low"], "pay_high": row["pay_high"], "source": row["source"],
+            **pay_facts(row, facts["field"]), "source": row["source"],
             "url": link if link.startswith("https://") else f"{SITE}/jobposting/{row['id']}",
-            "described": bool(row["description"]), "copies": 1, **analyse(dict(row)),
+            "described": bool(row["description"]), "copies": 1, **facts,
         }
         seen[key] = job
         jobs.append(job)

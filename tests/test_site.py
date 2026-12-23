@@ -1,6 +1,7 @@
 """Checks the website in Chrome. Needs `pip install playwright`; skipped without it."""
 import functools
 import io
+from datetime import date, timedelta
 import re
 import threading
 import unittest
@@ -170,6 +171,28 @@ class Site(unittest.TestCase):
         self.assertNotIn("Tremblay", self.page.evaluate("JSON.stringify(localStorage)"))
         blocked = self.page.evaluate("fetch('https://example.com/').then(() => false, () => true)")
         self.assertTrue(blocked)
+
+    def test_new_and_attractive_jobs(self):
+        page, day = self.page, lambda ago: (date.today() - timedelta(days=ago)).isoformat()
+        job = {**JOB, "employer": "Acme", "city": "Lévis", "place": "Lévis", "km": 0, "field": "Programming", "expires": None, "url": "https://example.com/",
+               "described": True, "copies": 1, "source": "", "pay_low": 60000, "pay_high": 70000, "pay_guess": False, "rate": None, "hours": None, "versus": 0}
+        jobs = [{**job, "id": id, "title": title, "posted": day(ago), **more} for id, (title, ago, more) in enumerate([
+            ("Fresh", 1, {"versus": 25}), ("Old", 9, {"versus": 25}), ("Underpaid", 1, {"versus": -30, "work": "Hybrid"}), ("Ordinary", 1, {}),
+            ("Nurse", 1, {"versus": 25, "field": "Health care", "skills": {"Nursing": 1, "Medication": 1}}),
+            ("Part time", 1, {"work": "Hybrid", "rate": [21, 21], "hours": [30, 30], "pay_low": 32760, "pay_high": 32760}),
+            ("No pay", 1, {"work": "Hybrid", "pay_guess": True})])]
+        rules = page.evaluate("async () => (await (await fetch('data/jobs.json')).json()).rules")
+        page.route("**/data/jobs.json", lambda route: route.fulfill(json={"updated": day(0), "hidden": 0, "rules": rules, "jobs": jobs}))
+        page.reload()
+        page.wait_for_selector(".job")
+        picks = lambda: set(page.locator(".pick-job h3").all_inner_texts())
+        self.assertEqual(picks(), {"Fresh", "Nurse", "Part time", "No pay"})
+        text = page.inner_text("#picks")
+        for expected in ("Pays 25% more than usual", "About $32,760 a year · $21 an hour, 30 hours a week", "Estimated $60,000 to $70,000 a year"):
+            self.assertIn(expected, text)
+        self.read_cv("cv.docx", docx(FRENCH))
+        self.assertIn("Fresh", picks())
+        self.assertFalse(picks() & {"Nurse", "Old", "Underpaid"})
 
     def test_page(self):
         page, count = self.page, lambda: int(self.page.inner_text("#count").split()[0])

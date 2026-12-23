@@ -12,6 +12,10 @@ education, social services, engineering and industrial automation.
   or saved, and a security policy stops the page from contacting any other site.
 - **Ranks fields** (programming, data, IT support and so on) by how many of their
   jobs match you, and shows the skills each one often asks for that you don't list.
+- **Picks out new, attractive jobs:** posted this week, with a good match, better pay than
+  usual or work from home.
+- **Shows yearly pay** from the ad's hourly rate and weekly hours, and compares it with a year
+  of Quebec ads for the same occupation. Ads without pay get an estimate, marked as one.
 - **Filters** by date posted, match %, odds, distance from Lévis and remote work.
 - **Searches other sites** for the same field: Indeed, Québec emploi, Jobillico and Desjardins.
 - **Tracks applications** with a status and notes, kept only in your browser.
@@ -64,6 +68,8 @@ reads each ad once. The first run can take a few hours.
 
 ## Limits
 
+- Usual pay covers occupations with at least 30 ads, and doesn't separate junior from
+  senior jobs. `board/typical_pay.py` works it out.
 - Distances are in a straight line, from town centre to town centre.
 - Skills are found by searching the ad's text, so some are missed.
 - Job Bank doesn't carry every job, and its categories are sometimes wrong.
