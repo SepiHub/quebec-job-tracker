@@ -148,6 +148,7 @@ class Site(unittest.TestCase):
         page.fill("#q", "c# & sql")
         self.assertIn("q=c%23+%26+sql", links.first.get_attribute("href"))
         page.fill("#q", "")
+        self.assertEqual(page.locator(".field.best").count(), 1)
         page.locator(".field").first.click()
         self.assertLess(count(), everything)
         page.locator(".field[aria-pressed=true]").click()

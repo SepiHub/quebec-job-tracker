@@ -97,7 +97,7 @@ function drawFields(jobs) {
   if (field && !groups[field]) rows.push({name:field, all:[], good:[], judged:0, average:0});
   $("fields").replaceChildren(...rows.map(r => {
     const have = top3(r.all, "have"), miss = top3(r.all, "missing");
-    const b = el("button", {className:"field", type:"button", onclick:() => { field = field === r.name ? "" : r.name; shown = 40; draw(); document.querySelector("[data-field='" + r.name + "']")?.focus({preventScroll:true}); }},
+    const b = el("button", {className:"field" + (ready() && r === rows[0] ? " best" : ""), type:"button", onclick:() => { field = field === r.name ? "" : r.name; shown = 40; draw(); document.querySelector("[data-field='" + r.name + "']")?.focus({preventScroll:true}); }},
       el("strong", {textContent:r.name}),
       el("span", {className:"n", textContent:ready() ? `${r.good.length} of ${r.all.length} jobs match well` : r.all.length + (r.all.length === 1 ? " job" : " jobs")}),
       ready() && el("div", {className:"soft small", textContent:r.judged ? `Average match ${r.average}%` : "Not enough info to judge"}),
