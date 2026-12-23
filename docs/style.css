@@ -1,4 +1,5 @@
-:root{--bg:#17132b;--card:#221d3d;--ink:#f3f0ff;--soft:#b3abd3;--line:#3a3360;--accent:#ff9d8a;--tint:#46304b;--warn:#ffd48a;--warnbg:#443a3c;--bad:#ff9db0;--badbg:#4b2440;color-scheme:dark}
+:root{--bg:#f1edfb;--card:#fff;--ink:#231b40;--soft:#5f5780;--line:#d9d1ee;--accent:#b23a4e;--tint:#fbe3e3;--warn:#7d4a00;--warnbg:#fff0d2;--bad:#a3203c;--badbg:#fde2e8;--control:#f6f3fd;--on:#fff;color-scheme:light}
+:root[data-theme=dark]{--bg:#17132b;--card:#221d3d;--ink:#f3f0ff;--soft:#b3abd3;--line:#3a3360;--accent:#ff9d8a;--tint:#46304b;--warn:#ffd48a;--warnbg:#443a3c;--bad:#ff9db0;--badbg:#4b2440;--control:#2e2751;--on:#2a1020;color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
 .wrap{max-width:1120px;margin:auto;padding:24px 20px 60px}
@@ -35,11 +36,11 @@ textarea{width:100%;min-height:60px}
 .job.plain{grid-template-columns:1fr auto}
 @media(max-width:700px){.job.plain{grid-template-columns:1fr}.job{grid-template-columns:64px 1fr}.side{grid-column:1/-1;width:auto;flex-direction:row}.side>*{flex:1;align-self:center}}
 
-/* Night look */
+.top{display:flex;flex-wrap:wrap;gap:8px}
 .wrap{max-width:1280px}h1{font-size:34px;letter-spacing:-.02em}
-.panel,.field{border-color:transparent;border-radius:16px}button,select,input,textarea,.pick,.side a,.site{border-radius:999px;background-color:#2e2751}textarea{border-radius:14px}
-.pick,.side a,button.main{background:var(--accent);color:#2a1020;font-weight:600}
-button.field{border-radius:16px;background:var(--card)}.best{background:var(--accent)!important}.best,.field.best .n,.best .soft{color:#2a1020}
+.panel,.field{border-color:transparent;border-radius:16px}button,select,input,textarea,.pick,.side a,.site{border-radius:999px;background-color:var(--control)}textarea{border-radius:14px}
+.pick,.side a,button.main{background:var(--accent);color:var(--on);font-weight:600}
+button.field{border-radius:16px;background:var(--card)}.best{background:var(--accent)!important}.best,.field.best .n,.best .soft{color:var(--on)}
 .field[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .filters{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
 .job{border-color:transparent;border-radius:16px;padding:20px}.chip{border-radius:999px}

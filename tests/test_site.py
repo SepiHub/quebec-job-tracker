@@ -112,6 +112,16 @@ class Site(unittest.TestCase):
             self.assertLessEqual(expected, found, text)
             self.assertFalse(found & {"C#", "SQL", "Python"}, text)
 
+    def test_light_and_dark(self):
+        page, theme = self.page, lambda: self.page.evaluate("document.documentElement.dataset.theme")
+        for device in ("light", "dark"):
+            page.emulate_media(color_scheme=device)
+            expect(page.locator("html")).to_have_attribute("data-theme", device)
+        page.click("#theme")
+        self.assertEqual((theme(), page.inner_text("#theme")), ("light", "Dark mode"))
+        page.reload()
+        self.assertEqual(theme(), "light")
+
     def test_cv_files_stay_in_the_browser(self):
         self.assertIn("6 years", self.read_cv("cv.docx", docx(FRENCH)))
         printer = self.context.new_page()
