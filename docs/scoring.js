@@ -40,7 +40,8 @@ export function score(job, profile, {related = {}, licences = []} = {}) {
     if (level !== "fluent") { reasons.push(name[0].toUpperCase() + name.slice(1) + " needed"); drops += level === "none" ? 2 : 1; }
   }
   const weight = parts.reduce((sum, part) => sum + part[0], 0);
-  const match = weight ? Math.round(100 * parts.reduce((sum, [w, value]) => sum + w * value, 0) / weight) : null;
+  // Without any listed skills there is nothing to compare, so no match is shown.
+  const match = total ? Math.round(100 * parts.reduce((sum, [w, value]) => sum + w * value, 0) / weight) : null;
   if (job.senior && profile.years < 8 && !(job.years != null && job.years <= profile.years)) { reasons.push("Senior-level title"); drops += 1; }
   if (job.intern) { reasons.push("Internship: usually for current students"); drops += 2; }
   if (job.certs.length) { reasons.push("Mentions " + job.certs.join(", ")); if (!job.certs_optional) drops += 1; }

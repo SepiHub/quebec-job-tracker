@@ -3,6 +3,7 @@
 Only facts and links are published. The ads' own text stays out of it.
 """
 import json
+import re
 import sys
 from datetime import date, datetime, timedelta, timezone
 
@@ -10,6 +11,11 @@ from collect import MASS_TOWNS, ROOT, SITE, connect
 from read_ads import analyse, rules
 
 OUT = ROOT / "docs" / "data" / "jobs.json"
+
+
+def repair(text):
+    """Job Bank turns some dashes and apostrophes into question marks. Put them back."""
+    return re.sub(r" \?(?= )", " –", re.sub(r"(?<=\w)\?(?=\w)", "’", text or ""))
 
 
 def ad_name(row):
@@ -40,7 +46,7 @@ def open_jobs(db, today=None):
             continue
         link = row["apply_url"] or ""
         job = {
-            "id": row["id"], "title": row["source_title"] or row["title"], "employer": row["employer"],
+            "id": row["id"], "title": repair(row["source_title"] or row["title"]), "employer": repair(row["employer"]),
             "city": row["city"], "posted": row["posted"], "expires": row["expires"],
             "pay_low": row["pay_low"], "pay_high": row["pay_high"], "source": row["source"],
             "url": link if link.startswith("https://") else f"{SITE}/jobposting/{row['id']}",

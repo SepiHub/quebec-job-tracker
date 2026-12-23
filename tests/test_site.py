@@ -89,7 +89,8 @@ class Site(unittest.TestCase):
         self.assertEqual(self.score({"work": "Remote"})["odds"], "Fair")
         self.assertEqual(self.score(me={"french": "none"})["odds"], "Low")
         self.assertEqual(self.score({"skills": {**JOB["skills"], "Nurse licence (OIIQ)": 1}})["odds"], "Low")
-        self.assertEqual(self.score({"skills": {}})["odds"], "Not enough info")
+        nothing = self.score({"skills": {}})
+        self.assertEqual((nothing["match"], nothing["odds"]), (None, "Not enough info"))
 
     def test_cv_text(self):
         found = self.suggest(FRENCH)

@@ -31,6 +31,10 @@ class Export(unittest.TestCase):
     def jobs(self):
         return {job["id"]: job for job in export.open_jobs(self.db)[0]}
 
+    def test_broken_punctuation(self):
+        self.add(1, title="Analyste d?affaires ? Web, prêt ?")
+        self.assertEqual(self.jobs()[1]["title"], "Analyste d’affaires – Web, prêt ?")
+
     def test_same_ad_twice_shows_once(self):
         self.add(1), self.add(2)
         self.assertEqual({id: job["copies"] for id, job in self.jobs().items()}, {2: 2})
