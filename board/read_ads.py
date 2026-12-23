@@ -24,7 +24,7 @@ SKILLS = {
     "Unity / game engines": (r"\bUnity\b|\bUnreal\b|jeux? vid[eé]o|video games?", 1),
     "3D modelling": (r"mod[eé]lisation 3D|3D model\w*|\bBlender\b|\bMaya\b", 1),
     "Flutter / Dart": (r"\bFlutter\b|\bDart\b", 1), "Mobile apps": (r"\bAndroid\b|\biOS\b|application mobile", 1),
-    "REST APIs": (r"\bREST(?:ful)?\b|\bAPIs?\b", 1), "Git": (r"\bGit(?:Hub|Lab)?\b", 1),
+    "REST APIs": (r"\bRESTful\b|\bREST[ /-](?:APIs?|services?|web)|(?:services?|web|SOAP)[ /,]+REST\b|\bAPIs?\b", 1), "Git": (r"\bGit(?:Hub|Lab)?\b", 1),
     "CI/CD / DevOps": (r"\bCI/CD\b|DevOps|Jenkins", 1), "Docker / Kubernetes": (r"Docker|Kubernetes|\bK8s\b", 1),
     "Automated testing": (r"tests? (?:automatis|unitaire)\w*|automated test\w*|unit test\w*", 1),
     "Power BI": (r"Power ?BI", 1), "DAX / Power Query": (r"\bDAX\b|Power Query", 1),
@@ -47,7 +47,7 @@ SKILLS = {
     "Hardware support": (r"imprimantes?|printers?|postes de travail|hardware|matériel informatique(?! (?:fourni|est fourni))", 0.7),
     "User support": (r"soutien (?:technique|aux utilisateurs)|support (?:technique|utilisateur)\w*|help ?desk|technical support|end[- ]user|centre de services", 0.7),
     "ITIL": (r"\bITIL\b", 1), "Jira / Confluence": (r"\bJira\b|Confluence", 0.7),
-    "Agile / Scrum": (r"\bAgile\b|\bScrum\b|\bKanban\b|\bSAFe\b", 0.7),
+    "Agile / Scrum": (r"\bAgile\b|\bScrum\b|\bKanban\b|Scaled Agile", 0.7),
     "Business analysis": (r"analyse d['’?]affaires|business analys\w+|besoins d['’?]affaires|business requirements|analyse fonctionnelle"
                           r"|analyste d['’?]affaires?|(?:analyse|recueil|cueillette) des besoins|processus d['’?]affaires", 1),
     "Process mapping (BPMN)": (r"\bBPMN\b|cartographie des processus|process mapping", 1),
@@ -121,6 +121,7 @@ SKILLS = {name: (re.compile(pattern, re.I if name not in ("R", "SAS", "Go") else
 # else: software "dépendances", a dental plan, or "Lean" in an IT ad.
 CARE = {HEALTH, SOCIAL, SCHOOLS}
 SECTORS = [
+    ({TECH, FINANCE, OFFICE, ENGINEERING}, ["Agile / Scrum", "REST APIs"]),
     ({FINANCE, OFFICE}, ["Payroll", "Accounts payable / receivable", "Taxes", "Accounting software", "Human resources"]),
     ({FINANCE, OFFICE, HEALTH, SCHOOLS, SOCIAL}, ["Office administration", "Scheduling", "Data entry", "Customer service"]),
     ({HEALTH}, ["Nursing", NURSING, HEALTH_ORDER, "Dental care", "Pharmacy", "Laboratory work", "Infection control",
@@ -280,10 +281,15 @@ def place_of(job):
     return job.get("city") or ""
 
 
+ENGINEER_TITLE = re.compile(r"^ing[ée]nieure?\b|\bengineer$", re.I)
+
+
 def field_of(job):
     field = FIELD_OF_CODE.get(job.get("noc"), TECH)
     if field != TECH:
-        return field
+        # Job Bank sometimes files engineers under an unrelated occupation.
+        titles = (job.get("source_title"), job.get("title"))
+        return ENGINEERING if any(ENGINEER_TITLE.search(title or "") for title in titles) else field
     for title in (job.get("source_title"), job.get("title")):
         for name, pattern in FIELD_TITLES:
             if title and pattern.search(title):
@@ -300,7 +306,8 @@ def analyse(job):
     sector = field if field in SECTOR_FIELDS else TECH
     skills = {name: weight for name, weight in skills_in(f"{title}. {BENEFITS.sub('', text)}").items()
               if sector in SECTOR_OF.get(name, {sector})}
-    skills.update((name, 1) for name in ALWAYS_NEEDS.get(job.get("noc"), []))
+    skills.update((name, 1) for name in ALWAYS_NEEDS.get(job.get("noc"), [])
+                  if FIELD_OF_CODE[job["noc"]] in (field, TECH))
     town = place_of(job)
     return {
         "skills": skills,

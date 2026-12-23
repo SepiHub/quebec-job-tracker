@@ -53,6 +53,16 @@ class Reading(unittest.TestCase):
         self.assertIn("Lean / Six Sigma", s.analyse(job("Amélioration Lean", noc="22302"))["skills"])
         self.assertTrue(all(name in s.SKILLS for name in s.SECTOR_OF))
 
+    def test_everyday_words_are_not_tech_skills(self):
+        found = s.analyse(job("Children eat and rest in a safe place", noc="42202"))["skills"]
+        self.assertEqual(set(found), {"Early childhood education"})
+        self.assertIn("REST APIs", s.skills_in("Services REST et SQL"))
+
+    def test_misfiled_engineer(self):
+        found = s.analyse(job("Gestion du trafic", noc="42201", source_title="Ingénieure ou ingénieur (mobilité)"))
+        self.assertEqual(found["field"], "Engineering and automation")
+        self.assertNotIn("Counselling and support", found["skills"])
+
     def test_licensed_jobs_need_the_licence(self):
         nurse = s.analyse(job("Soins aux patients", noc="31301"))
         self.assertIn(s.NURSING, nurse["skills"])
