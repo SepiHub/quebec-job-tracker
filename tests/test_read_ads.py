@@ -38,11 +38,26 @@ class Reading(unittest.TestCase):
         self.assertEqual((found["SQL"], found["Git"], found["Python"]), (1, 0.5, 1))
         self.assertIn(".NET", s.skills_in("Développeur ASP.NET ou .NET"))
 
-    def test_area(self):
-        self.assertEqual(s.area(job(city="Lévis")), "Local")
-        self.assertEqual(s.area(job(city="Brossard", source_title="Analyste - Ville de Québec")), "Local")
-        self.assertEqual(s.area(job(city="Montréal", workplace="Remote")), "Remote in Quebec")
-        self.assertEqual(s.area(job(city="Montréal")), "Elsewhere in Quebec")
+    def test_place_and_distance(self):
+        self.assertEqual(s.place_of(job(city="Brossard", source_title="Analyste - Ville de Québec")), "Québec")
+        self.assertEqual(s.place_of(job(city="Montréal")), "Montréal")
+        self.assertEqual(s.analyse(job(city="Lévis"))["km"], 0)
+        self.assertLess(s.analyse(job(city="Québec"))["km"], 15)
+        self.assertAlmostEqual(s.analyse(job(city="MONTREAL"))["km"], 230, delta=15)
+        self.assertIsNone(s.analyse(job(city="Various locations"))["km"])
+
+    def test_sector_skills_stay_in_their_field(self):
+        text = "Gestion des dépendances npm, Scrum, Lean. Clinique dentaire comme client. Health benefits: Dental plan."
+        self.assertEqual(set(s.analyse(job(text, noc="21232"))["skills"]), {"Agile / Scrum"})
+        self.assertIn("Dental care", s.analyse(job("Clinique dentaire", noc="33100"))["skills"])
+        self.assertIn("Lean / Six Sigma", s.analyse(job("Amélioration Lean", noc="22302"))["skills"])
+        self.assertTrue(all(name in s.SKILLS for name in s.SECTOR_OF))
+
+    def test_licensed_jobs_need_the_licence(self):
+        nurse = s.analyse(job("Soins aux patients", noc="31301"))
+        self.assertIn(s.NURSING, nurse["skills"])
+        self.assertEqual(nurse["field"], "Health care")
+        self.assertNotIn(s.NURSING, s.analyse(job("Soins aux patients", noc="33102"))["skills"])
 
 
 class Fields(unittest.TestCase):
@@ -50,9 +65,13 @@ class Fields(unittest.TestCase):
         cases = {"Analyste-programmeur .Net (Sr.)": "Programming", "Analyste en sécurité réseau": "Cybersecurity",
                  "Conseiller en valorisation des données": "Data and databases", "Analyste d'affaires": "Business and systems analysis",
                  "Technicien informatique": "IT support and networks", "Application solution architect": "Architecture and cloud",
-                 "Analyste financier": "Finance analysis"}
+                 "Analyste financier": "Accounting and finance"}
         for title, field in cases.items():
             self.assertEqual(s.field_of(job(source_title=title, noc="21222")), field, title)
+
+    def test_other_occupations_go_by_code(self):
+        for noc, field in {"41221": "Education and childcare", "22310": "Engineering and automation", "42201": "Social services"}.items():
+            self.assertEqual(s.field_of(job(source_title="Conseiller en support", noc=noc)), field)
 
     def test_category_is_the_fallback(self):
         self.assertEqual(s.field_of({"title": "Spécialiste", "noc": "21211"}), "Data and databases")

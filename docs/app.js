@@ -2,7 +2,7 @@ import {score, EDUCATION} from "./scoring.js";
 import {readFile, checkText, suggest} from "./cv.js";
 
 const $ = id => document.getElementById(id), RANK = {"Good":3,"Fair":2,"Low":1,"Long shot":0,"Not enough info":-1};
-const FILTERS = ["q","days","area","odds","match","mine","sort"], GOOD = 60;
+const FILTERS = ["q","days","area","work","odds","match","mine","sort"], GOOD = 60;
 const SAMPLE = `Sample Person
 Work experience
 Data analyst, Example Inc., 2021 - 2025
@@ -10,6 +10,17 @@ SQL Server, Power BI, Excel and Python reports. Automation of business processes
 Education
 College diploma (DEC) in computer science
 Languages: French (fluent), English (fluent)`;
+// What to look for on other sites, in French because most local ads are.
+const SEARCHES = {
+  "Programming": ["programmeur", "programmeur"], "Data and databases": ["analyste de données", "analyste-de-donnees"],
+  "Business and systems analysis": ["analyste d'affaires", "analyste-programmeur"], "IT support and networks": ["technicien informatique", "technicien-en-informatique"],
+  "Architecture and cloud": ["architecte TI", "architecte"], "Cybersecurity": ["cybersécurité", ""], "Accounting and finance": ["comptable", "comptable"],
+  "Office and administration": ["adjoint administratif", "adjoint-administratif"], "Health care": ["préposé aux bénéficiaires", "prepose-aux-beneficiaires"],
+  "Education and childcare": ["enseignant", "enseignant"], "Social services": ["intervenant", "intervenant"],
+  "Engineering and automation": ["automatisation", "technicien-en-automatisation"],
+};
+const FIELDS_SHOWN = 6;
+let allFields = false;
 let data = {jobs:[], rules:{skills:{}, related:{}, education:[]}}, shown = 40, field = "", saving = true;
 let profile = load("profile", null), log = load("log", {});
 
@@ -40,7 +51,7 @@ function rescore() {
   const listed = new Set(data.jobs.map(j => j.id)), now = today();
   const old = Object.values(log).filter(entry => !listed.has(entry.job.id)).map(entry => ({...entry.job, closed:true}));
   view = [...data.jobs, ...old].map(j => ({...j, closed:j.closed || (j.expires || "9999") < now, status:log[j.id]?.status || "", notes:log[j.id]?.notes || "",
-    ...(ready() ? score(j, profile, data.rules.related) : {match:null, odds:"Not enough info", have:[], partial:[], missing:[], reasons:[]})}))
+    ...(ready() ? score(j, profile, data.rules) : {match:null, odds:"Not enough info", have:[], partial:[], missing:[], reasons:[]})}))
     .filter(j => !j.closed || j.status || j.notes);
 }
 let view = [];
@@ -48,7 +59,7 @@ let view = [];
 function card(j) {
   const odds = el("span", {className:"odds o-" + j.odds.split(" ")[0], textContent:"Odds: " + j.odds.toLowerCase()});
   const chips = (list, cls, tip) => list.map(s => el("span", {className:"chip " + cls, textContent:s, title:tip}));
-  const facts = [j.employer, j.city, j.work, pay(j), ago(j.posted)].filter(Boolean).join(" · ");
+  const facts = [j.employer, j.place !== j.city ? `${j.place} (listed in ${j.city})` : j.city, j.km != null && (j.km ? j.km + " km" : "In Lévis"), j.work, pay(j), ago(j.posted)].filter(Boolean).join(" · ");
   const asks = [j.years != null && (j.years ? j.years + "+ years" : "No experience needed"), EDUCATION[j.education], j.french && "French", j.english && "English"].filter(Boolean).join(", ");
   const notes = el("textarea", {value:j.notes, placeholder:"Notes: who you talked to, follow-up date…"}); notes.setAttribute("aria-label", "Notes");
   const status = el("select", {}, ...[["","Not logged"],["saved","Saved"],["applied","Applied"],["interview","Interview"],["offer","Offer"],["rejected","Rejected"],["hidden","Hide"]].map(([v,t]) => el("option", {value:v, textContent:t}))); status.value = j.status; status.setAttribute("aria-label", "Status");
@@ -58,7 +69,7 @@ function card(j) {
     ready() && el("div", {className:"match"}, el("b", {textContent:j.match == null ? "–" : j.match + "%"}), el("span", {className:"soft small", textContent:"match"}), el("div", {className:"bar"}, fill(j.match))),
     el("div", {},
       el("h2", {textContent:nice(j.source_title || j.title)}),
-      el("div", {className:"soft", textContent:facts}),
+      el("div", {className:"soft facts", textContent:facts}),
       el("div", {className:"small", textContent:"Field: " + j.field}),
       asks && el("div", {className:"small", textContent:"Asks for: " + asks}),
       el("div", {className:"chips"}, ...!ready() ? chips(Object.keys(j.skills), "", "Mentioned in the ad") : [], ...chips(j.have, "have", "You have this"), ...chips(j.partial, "part", "You know something close"), ...chips(j.missing, "miss", "Not in your profile")),
@@ -77,6 +88,12 @@ function drawFields(jobs) {
     const judged = all.filter(j => j.odds !== "Not enough info"), good = judged.filter(j => j.match >= GOOD);
     return {name, all, good, judged:judged.length, average: judged.length ? Math.round(judged.reduce((t,j) => t + j.match, 0) / judged.length) : 0};
   }).sort((a,b) => !ready() ? b.all.length - a.all.length : b.good.length - a.good.length || b.average - a.average);
+  // Keep the page short: the best fields first, plus the one that is selected.
+  const hiddenFields = Math.max(0, rows.length - FIELDS_SHOWN);
+  $("moreFields").hidden = !hiddenFields;
+  $("moreFields").textContent = allFields ? "Show fewer fields" : `Show ${hiddenFields} more field${hiddenFields === 1 ? "" : "s"}`;
+  if (!allFields) rows.splice(0, rows.length, ...rows.filter((r, i) => i < FIELDS_SHOWN || r.name === field));
+  drawElsewhere(field || rows[0]?.name);
   if (field && !groups[field]) rows.push({name:field, all:[], good:[], judged:0, average:0});
   $("fields").replaceChildren(...rows.map(r => {
     const have = top3(r.all, "have"), miss = top3(r.all, "missing");
@@ -91,17 +108,32 @@ function drawFields(jobs) {
   }));
 }
 
+function drawElsewhere(name) {
+  const [words, slug] = SEARCHES[name] || ["", ""], typed = $("q").value.trim(), q = typed || words, near = +$("area").value;
+  const link = (base, values) => base + "?" + new URLSearchParams(values);
+  const sites = [
+    ["Indeed", link("https://emplois.ca.indeed.com/jobs", {q, l:near ? "Lévis, QC" : "Québec", ...(near && {radius:Math.min(near, 100)}), sort:"date"})],
+    ["Québec emploi", link("https://www.quebecemploi.gouv.qc.ca/", {q})],
+    // Jobillico only has pages for job names it knows, so it can't take typed words.
+    !typed && slug && ["Jobillico", `https://www.jobillico.com/recherche-emploi/${slug}/levis/quebec`],
+    ["Desjardins", link("https://desjardins-workplace.relevance.studio/", {SearchSensor:JSON.stringify(q)})],
+  ].filter(Boolean);
+  $("elsewhereNote").textContent = q ? `These open a search for “${q}”. Jobs there aren't on this page. Click a field or type in Search to change it.` : "Click a field or type in Search first.";
+  $("elsewhere").replaceChildren(...sites.map(([text, href]) => el("a", {className:"site", href, target:"_blank", rel:"noopener noreferrer", textContent:text})));
+}
+
 function draw() {
   const f = Object.fromEntries(FILTERS.map(id => [id, $(id).value]));
   $("matchLabel").textContent = "Match: " + (+f.match ? f.match + "% or more" : "any");
-  store("filters", f);
+  store("filters2", f);
   $("fieldsTitle").textContent = ready() ? "Your best fields" : "Fields";
   $("fieldsNote").textContent = ready() ? `Ranked by how many jobs match you ${GOOD}% or more, using the filters above. Click one to see its jobs.` : "Add your CV to see which ones match you best. Click one to see its jobs.";
-  const near = j => j.area === "Local" || j.area === "Nearby", words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
   let jobs = view.filter(j => {
-    const text = [j.title, j.source_title, j.employer, j.city, ...Object.keys(j.skills)].join(" ").toLowerCase();
+    const text = [j.title, j.source_title, j.employer, j.city, j.place, ...Object.keys(j.skills)].join(" ").toLowerCase();
     return words.every(w => text.includes(w)) && daysAgo(j.posted) <= +f.days
-      && (f.area === "all" || f.area === j.area || (f.area !== "Remote in Quebec" && near(j)) || (f.area === "both" && j.area === "Remote in Quebec"))
+      && (f.area === "all" || (j.km != null && j.km <= +f.area) || (j.work === "Remote" && f.work !== "near"))
+      && (f.work === "any" || (f.work === "near" ? j.work !== "Remote" : f.work === "flex" ? j.work !== "On site" : j.work === "Remote"))
       && (f.odds === "all" || RANK[j.odds] >= +f.odds) && (!+f.match || (j.match ?? 0) >= +f.match)
       && (f.mine === "open" ? j.status !== "hidden" : f.mine === "new" ? !j.status : j.status === f.mine);
   });
@@ -138,8 +170,9 @@ async function readCv(getText) {
   } catch (e) { box.textContent = e.message; }
 }
 
-for (const [k, v] of Object.entries(load("filters", {}))) if (FILTERS.includes(k)) { $(k).value = v; if ($(k).value !== v) $(k).selectedIndex = 0; }
+for (const [k, v] of Object.entries(load("filters2", {}))) if (FILTERS.includes(k)) { $(k).value = v; if ($(k).value !== v) $(k).selectedIndex = 0; }
 FILTERS.forEach(id => $(id).addEventListener("input", () => { shown = 40; draw(); }));
+$("moreFields").onclick = () => { allFields = !allFields; draw(); };
 $("showProfile").onclick = () => openProfile($("profile").hidden);
 $("cvFile").onchange = e => { const f = e.target.files[0]; if (f) readCv(() => readFile(f)); e.target.value = ""; };
 $("cvRead").onclick = () => readCv(async () => checkText($("cvText").value));

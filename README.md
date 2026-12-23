@@ -1,9 +1,10 @@
-# Quebec Tech Job Tracker
+# Quebec Job Tracker
 
 **[Open the live site](https://sepihub.github.io/quebec-job-tracker/)**
 
-Current analyst, IT and programming jobs in Quebec, matched with your CV, plus a
-cleaned database of a full year of postings.
+Current jobs in Quebec, matched with your CV, plus a cleaned database of a full year
+of tech postings. It covers IT and programming, accounting, office work, health care,
+education, social services, engineering and industrial automation.
 
 ## The job board
 
@@ -11,14 +12,15 @@ cleaned database of a full year of postings.
   or saved, and a security policy stops the page from contacting any other site.
 - **Ranks fields** (programming, data, IT support and so on) by how many of their
   jobs match you, and shows the skills each one often asks for that you don't list.
-- **Filters** by date posted, match %, odds, area and remote work.
+- **Filters** by date posted, match %, odds, distance from Lévis and remote work.
+- **Searches other sites** for the same field: Indeed, Québec emploi, Jobillico and Desjardins.
 - **Tracks applications** with a status and notes, kept only in your browser.
 - **Updates itself** every day with GitHub Actions.
 
 **Match %** weighs skills (75), experience (15), education (10) and each required
 language (5), counting only what the ad mentions. A related skill counts half, and
 so does one listed as an asset. **Odds** start from the match and drop for gaps such
-as missing years, education or language. They are a rule of thumb, not a probability.
+as missing years, education, language or a required licence, like a nurse's. They are a rule of thumb, not a probability.
 
 ## A year of postings
 
@@ -57,10 +59,11 @@ Python 3.10+, nothing else to install.
     python -m unittest discover tests     # website tests also need playwright
 
 `collect.py` requests one page every 5 seconds, as Job Bank's robots.txt asks, and
-reads each ad once. The first run can take over an hour.
+reads each ad once. The first run can take a few hours.
 
 ## Limits
 
+- Distances are in a straight line, from town centre to town centre.
 - Skills are found by searching the ad's text, so some are missed.
 - Job Bank doesn't carry every job, and its categories are sometimes wrong.
 - The monthly files have no employer names, so two companies using the same title,
@@ -75,4 +78,6 @@ reads each ad once. The first run can take over an hour.
 - Current jobs: facts and links from [Job Bank](https://www.jobbank.gc.ca/jobsearch/)
   (Employment and Social Development Canada) and its partner sites. This is an
   unofficial copy. The ads' text is not republished.
+- Town locations: [Canadian Geographical Names Service](https://geonames.nrcan.gc.ca/)
+  (Natural Resources Canada), Open Government Licence – Canada.
 - PDF reading: [PDF.js](https://mozilla.github.io/pdf.js/) by Mozilla, Apache 2.0.

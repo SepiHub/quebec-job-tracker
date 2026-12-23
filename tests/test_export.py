@@ -41,11 +41,19 @@ class Export(unittest.TestCase):
         self.assertEqual(set(self.jobs()), {3})
 
     def test_mass_posted_ads_are_hidden(self):
-        for id in range(5):
+        for id in range(20):
             self.add(id, city=f"Town {id}")
-        self.add(9, title="Real job")
+        self.add(99, title="Real job")
         jobs, hidden = export.open_jobs(self.db)
-        self.assertEqual(([job["id"] for job in jobs], hidden), ([9], 5))
+        self.assertEqual(([job["id"] for job in jobs], hidden), ([99], 20))
+
+    def test_spam_copies_are_recognised_early(self):
+        for id in range(25):
+            self.add(id, city=f"Town {id}")
+        self.db.execute("UPDATE live_jobs SET detailed = 0 WHERE id >= 5")
+        self.assertEqual(collect.mass_posted(self.db, {"employer": "Acme", "title": "Analyste"}), "Analyste")
+        self.db.execute("UPDATE live_jobs SET source_title = 'Another job' WHERE id = 1")
+        self.assertIsNone(collect.mass_posted(self.db, {"employer": "Acme", "title": "Analyste"}))
 
     def test_ad_text_is_not_published(self):
         self.add(1)

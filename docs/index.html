@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self' blob:; img-src data:; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Current analyst, IT and programming jobs in Quebec, matched with your CV in your browser.">
-<title>Quebec Tech Job Tracker</title>
+<meta name="description" content="Current jobs in Quebec, matched with your CV in your browser.">
+<title>Quebec Job Tracker</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
@@ -13,7 +13,7 @@
 <body>
 <div class="wrap">
 <header>
-  <div><h1>Quebec Tech Job Tracker</h1><div class="soft small" id="status" role="status">Loading…</div></div>
+  <div><h1>Quebec Job Tracker</h1><div class="soft small" id="status" role="status">Loading…</div></div>
   <button id="showProfile" aria-expanded="false" aria-controls="profile">Edit profile</button>
 </header>
 <div class="panel" id="drop">
@@ -41,7 +41,8 @@
 <div class="panel filters" id="filters">
   <label class="f">Search<input id="q" type="search" placeholder="Title, employer, skill"></label>
   <label class="f">Date posted<select id="days"><option value="999">Any time</option><option value="1">Last 24 hours</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option></select></label>
-  <label class="f">Where<select id="area"><option value="near">Near Lévis and Quebec City</option><option value="both">Near me + remote</option><option value="Remote in Quebec">Remote only</option><option value="all">All of Quebec</option></select></label>
+  <label class="f">Distance from Lévis<select id="area"><option value="25">Within 25 km</option><option value="50" selected>Within 50 km</option><option value="100">Within 100 km</option><option value="200">Within 200 km</option><option value="all">All of Quebec</option></select></label>
+  <label class="f">Work type<select id="work"><option value="any">Any</option><option value="near">Skip remote jobs</option><option value="flex">Hybrid or remote</option><option value="Remote">Fully remote</option></select></label>
   <label class="f">Odds<select id="odds"><option value="all">Any</option><option value="3">Good</option><option value="2">Fair or better</option><option value="1">Low or better</option></select></label>
   <label class="f"><span id="matchLabel">Match: any</span><input id="match" type="range" min="0" max="95" step="5" value="0" aria-labelledby="matchLabel"></label>
   <label class="f">My list<select id="mine"><option value="open">Not hidden</option><option value="new">Not looked at yet</option><option value="saved">Saved</option><option value="applied">Applied</option><option value="interview">Interview</option><option value="offer">Offer</option><option value="rejected">Rejected</option><option value="hidden">Hidden</option></select></label>
@@ -51,11 +52,17 @@
   <h2 id="fieldsTitle">Fields</h2>
   <div class="soft small" id="fieldsNote"></div>
   <div class="fields" id="fields"></div>
+  <button id="moreFields" hidden></button>
 </section>
-<div class="count"><strong id="count"></strong><span class="soft small">Odds are a rule of thumb, not a real probability.</span></div>
+<section class="panel" aria-labelledby="elsewhereTitle">
+  <h2 id="elsewhereTitle">Search other sites</h2>
+  <p class="soft small" id="elsewhereNote"></p>
+  <div class="actions" id="elsewhere"></div>
+</section>
+<div class="count"><strong id="count"></strong><span class="soft small">Distances are in a straight line. Odds are a rule of thumb, not a real probability.</span></div>
 <main id="list"></main>
 <footer class="soft small">
-  <p>Job facts come from <a href="https://www.jobbank.gc.ca/jobsearch/">Job Bank</a> (Employment and Social Development Canada) and its partner sites. This is an unofficial copy, so check each ad before applying. <a href="https://github.com/SepiHub/quebec-job-tracker">How it works</a></p>
+  <p>Job facts come from <a href="https://www.jobbank.gc.ca/jobsearch/">Job Bank</a> (Employment and Social Development Canada) and its partner sites. Town locations come from the Canadian Geographical Names Service (Natural Resources Canada). This is an unofficial copy, so check each ad before applying. <a href="https://github.com/SepiHub/quebec-job-tracker">How it works</a></p>
 </footer>
 </div>
 </body>

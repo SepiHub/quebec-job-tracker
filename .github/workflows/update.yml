@@ -13,7 +13,7 @@ concurrency: update-jobs
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,7 +31,7 @@ jobs:
           LIMIT: ${{ inputs.limit }}
         run: |
           mkdir -p data
-          python -u board/collect.py $([[ "$LIMIT" =~ ^[0-9]+$ ]] && echo "--limit $LIMIT")
+          python -u board/collect.py --minutes 300 $([[ "$LIMIT" =~ ^[0-9]+$ ]] && echo "--limit $LIMIT")
       - uses: actions/cache/save@v4
         if: always()
         with:

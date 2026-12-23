@@ -6,11 +6,10 @@ import json
 import sys
 from datetime import date, datetime, timedelta, timezone
 
-from collect import ROOT, SITE, connect
+from collect import MASS_TOWNS, ROOT, SITE, connect
 from read_ads import analyse, rules
 
 OUT = ROOT / "docs" / "data" / "jobs.json"
-MASS_TOWNS = 5
 
 
 def ad_name(row):
@@ -20,7 +19,7 @@ def ad_name(row):
 def open_jobs(db, today=None):
     """Every open job once, without mass-posted ads. Returns (jobs, hidden ads)."""
     today = today or date.today()
-    rows = db.execute("SELECT * FROM live_jobs WHERE detailed = 1 ORDER BY posted DESC, id DESC").fetchall()
+    rows = db.execute("SELECT * FROM live_jobs WHERE detailed > 0 ORDER BY posted DESC, id DESC").fetchall()
     newest = db.execute("SELECT MAX(last_seen) FROM live_jobs").fetchone()[0] or today.isoformat()
     # A job can slip through one search, so it counts as gone after three days.
     gone = (date.fromisoformat(newest) - timedelta(days=3)).isoformat()
@@ -32,6 +31,8 @@ def open_jobs(db, today=None):
             continue
         if len(towns[ad_name(row)]) >= MASS_TOWNS:
             hidden += 1
+            continue
+        if row["detailed"] != 1:
             continue
         key = tuple((row[name] or "").lower() for name in ("source_title", "title", "employer", "city"))
         if key in seen:

@@ -16,12 +16,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from build import tracked_nocs, yearly_pay
+from build import yearly_pay
+from occupations import FIELD_OF_CODE
+from places import km_from_levis
 
 DB = ROOT / "data" / "live.db"
 SITE = "https://www.jobbank.gc.ca/jobsearch"
 DELAY = 5
-LOCAL = re.compile(r"\bQuébec\b|\bLévis\b|\bLevis\b")
+MASS_TOWNS = 20  # the same ad in this many towns is mass-posted
+COPIES_READ = 5  # copies to read before the rest of a mass-posted ad is skipped
 PERIODS = {"HOUR": "Hour", "DAY": "Day", "WEEK": "Week", "BIWEEKLY": "Bi-weekly",
            "MONTH": "Month", "YEAR": "Year"}
 
@@ -121,12 +124,23 @@ def save(db, job_id, values):
     db.commit()
 
 
-def collect(progress=print, limit=None):
+def mass_posted(db, job):
+    """The advertised title, if this looks like one more copy of a mass-posted ad."""
+    same = (job["employer"], job["title"])
+    towns = db.execute("SELECT COUNT(DISTINCT city) FROM live_jobs WHERE employer = ? AND title = ?", same).fetchone()[0]
+    if towns < MASS_TOWNS:
+        return None
+    titles = [row[0] for row in db.execute("SELECT COALESCE(source_title, title) FROM live_jobs"
+                                           " WHERE employer = ? AND title = ? AND detailed > 0", same)]
+    return titles[0] if len(titles) >= COPIES_READ and len(set(titles)) == 1 else None
+
+
+def collect(progress=print, limit=None, minutes=None):
     """Update data/live.db. Returns (new jobs, pages that failed)."""
     db, web, today = connect(), Fetcher(), date.today().isoformat()
     new = failed = 0
     # One occupation at a time: long result lists repeat some jobs and miss others.
-    searches = [(noc, number) for noc in sorted(tracked_nocs()) for number in range(1, 21)]
+    searches = [(noc, number) for noc in sorted(FIELD_OF_CODE) for number in range(1, 21)]
     finished = set()
     for noc, number in searches:
         if noc in finished:
@@ -142,10 +156,18 @@ def collect(progress=print, limit=None):
         db.commit()
         if len(jobs) < 25:
             finished.add(noc)
-    waiting = db.execute("SELECT id, city FROM live_jobs WHERE detailed = 0"
+    waiting = db.execute("SELECT id, city, employer, title FROM live_jobs WHERE detailed = 0"
                          " ORDER BY posted DESC, id DESC").fetchall()
-    waiting.sort(key=lambda job: not LOCAL.search(job["city"] or ""))
+    # Nearest first, so a run that stops early still covers Lévis.
+    waiting.sort(key=lambda job: distance if (distance := km_from_levis(job["city"])) is not None else 9999)
+    stop = time.monotonic() + minutes * 60 if minutes else None
     for count, job in enumerate(waiting[:limit], 1):
+        if stop and time.monotonic() > stop:
+            progress(f"Out of time, {len(waiting) - count + 1} jobs left for the next run")
+            break
+        if copied := mass_posted(db, job):
+            save(db, job["id"], {"detailed": 2, "source_title": copied})
+            continue
         progress(f"Reading job {count} of {len(waiting)}")
         try:
             page = web.get(f"{SITE}/jobposting/{job['id']}")
@@ -165,5 +187,7 @@ def collect(progress=print, limit=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, help="read at most this many job pages")
-    new, failed = collect(limit=parser.parse_args().limit)
+    parser.add_argument("--minutes", type=int, help="stop reading job pages after this long")
+    options = parser.parse_args()
+    new, failed = collect(limit=options.limit, minutes=options.minutes)
     print(f"New jobs: {new}, failed pages: {failed}")

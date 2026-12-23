@@ -71,7 +71,7 @@ class Site(unittest.TestCase):
         self.page.wait_for_selector(".job")
 
     def score(self, job=None, me=None):
-        return self.page.evaluate("async ([job, me]) => (await import('./scoring.js')).score(job, me, {})",
+        return self.page.evaluate("async ([job, me]) => (await import('./scoring.js')).score(job, me, {licences: ['Nursing licence (OIIQ / OIIAQ)']})",
                                   [{**JOB, **(job or {})}, {**ME, **(me or {})}])
 
     def suggest(self, text):
@@ -88,6 +88,7 @@ class Site(unittest.TestCase):
         self.assertEqual(self.score({"years": 10})["odds"], "Low")
         self.assertEqual(self.score({"work": "Remote"})["odds"], "Fair")
         self.assertEqual(self.score(me={"french": "none"})["odds"], "Low")
+        self.assertEqual(self.score({"skills": {**JOB["skills"], "Nursing licence (OIIQ / OIIAQ)": 1}})["odds"], "Low")
         self.assertEqual(self.score({"skills": {}})["odds"], "Not enough info")
 
     def test_cv_text(self):
@@ -99,6 +100,17 @@ class Site(unittest.TestCase):
         # Two-column CVs come out scrambled, with work dates under another heading.
         self.assertEqual(self.suggest("Expériences de travail\nAnalyste 2022-2025\n.COMPÉTENCES TECHNIQUES\nC#\nProgrammeur\n2020-2021")["years"], 4)
         self.assertEqual(set(self.suggest("Worked with Python.")), {"skills"})
+
+    def test_other_professions(self):
+        cases = {
+            "Infirmière clinicienne au CHSLD\nMembre de l'OIIQ. Soins infirmiers, administration de médicaments, RCR": {"Nursing", "Nursing licence (OIIQ / OIIAQ)", "Medication", "Long-term and senior care", "First aid / CPR"},
+            "Enseignante au primaire, brevet d'enseignement\nGestion de classe et planification des cours": {"Teaching", "Teaching licence", "Classroom management", "Lesson planning"},
+            "Technicien en automatisation industrielle\nProgrammation d'automates Allen-Bradley, SCADA, électricité, pneumatique": {"PLC programming", "HMI / SCADA", "Industrial automation", "Electrical / electronics", "Hydraulics / pneumatics"},
+        }
+        for text, expected in cases.items():
+            found = set(self.suggest(text)["skills"])
+            self.assertLessEqual(expected, found, text)
+            self.assertFalse(found & {"C#", "SQL", "Python"}, text)
 
     def test_cv_files_stay_in_the_browser(self):
         self.assertIn("6 years", self.read_cv("cv.docx", docx(FRENCH)))
@@ -122,7 +134,20 @@ class Site(unittest.TestCase):
         page.wait_for_selector(".match")
         page.select_option("#area", "all")
         everything = count()
+        if page.is_visible("#moreFields"):
+            page.click("#moreFields")
         self.assertEqual(sum(int(line.split(" of ")[1].split()[0]) for line in page.locator(".field .n").all_inner_texts()), everything)
+        for km in (25, 100):
+            page.select_option("#area", str(km))
+            page.select_option("#work", "near")
+            shown = [int(text) for line in page.locator(".job .facts").all_inner_texts() for text in re.findall(r" · (\d+) km · ", line)]
+            self.assertTrue(shown and max(shown) <= km, shown)
+        page.select_option("#area", "all"), page.select_option("#work", "any")
+        links = page.locator("#elsewhere a")
+        self.assertTrue(all(link.startswith("https://") for link in links.evaluate_all("all => all.map(a => a.href)")))
+        page.fill("#q", "c# & sql")
+        self.assertIn("q=c%23+%26+sql", links.first.get_attribute("href"))
+        page.fill("#q", "")
         page.locator(".field").first.click()
         self.assertLess(count(), everything)
         page.locator(".field[aria-pressed=true]").click()

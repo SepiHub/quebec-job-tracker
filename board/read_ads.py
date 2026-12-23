@@ -4,6 +4,10 @@ The website compares these facts with a visitor's profile (docs/scoring.js).
 """
 import re
 
+from occupations import (ALWAYS_NEEDS, EDUCATION as SCHOOLS, ENGINEER, ENGINEERING, FIELD_OF_CODE, FINANCE, HEALTH,
+                         HEALTH_ORDER, NURSING, OFFICE, SOCIAL, TEACHING, TECH)
+from places import km_from_levis
+
 # name: (pattern, weight). Weight 1 is a hard skill, 0.4 a common or soft one.
 SKILLS = {
     "SQL": (r"\bSQL\b|T-SQL|PL/SQL", 1), "SQL Server": (r"SQL Server|\bMS ?SQL\b|\bSSMS\b", 1),
@@ -50,10 +54,89 @@ SKILLS = {
     "Access rights": (r"\bNTFS\b|gestion des (?:acc[eè]s|droits)|access management|\bIAM\b", 1),
     "Process automation": (r"automatis\w+|automation|\bRPA\b|amélioration (?:continue|des processus)", 0.7),
     "Documentation": (r"documentation|documenter", 0.4), "Project management": (r"gestion de projets?|project management|\bPMP\b", 0.7),
+    # Accounting and office
     "Accounting / finance": (r"comptab\w+|accounting|états financiers|financial statements|financial model\w*", 1),
+    "Payroll": (r"\bpayroll\b|service de (?:la )?paie|(?:traitement|gestion) (?:de la|des) paies?|\bpaies\b", 1),
+    "Accounts payable / receivable": (r"comptes (?:payables?|recevables?|fournisseurs|clients|à payer|à recevoir)|accounts? (?:payable|receivable)", 1),
+    "Taxes": (r"\bimpôts?\b|fiscalit\w+|\btax(?:es|ation)\b|\bTPS\b|\bTVQ\b", 1),
+    "Accounting software": (r"QuickBooks|\bAcomba\b|\bSage (?:50|300|Intacct)|Simple Comptable|Simply Accounting|\bAvantage\b", 1),
+    "Human resources": (r"ressources humaines|human resources|recrutement|recruit\w+|dotation|relations de travail|labou?r relations", 1),
+    "Office administration": (r"adjointe? administrati\w+|administrative assistant|secr[eé]tar\w+|soutien administratif|travail de bureau|clerical|commis de bureau|office administration", 1),
+    "Scheduling": (r"gestion d['’?]agendas?|prise de rendez-vous|appointments|scheduling|horaires de travail", 0.7),
+    "Data entry": (r"saisie de données|entrée de données|data entry", 0.7),
+    "Customer service": (r"service (?:à la|aux?) client\w*|customer service|client service|accueil des? (?:clients|visiteurs)|réceptionn\w+|reception\w*", 0.7),
+    # Health
+    "Patient care": (r"soins (?:de base|d['’?]hygiène|aux (?:patients|résidents|usagers|bénéficiaires)|personnels)|patient care|personal care|bedside|préposée? aux bénéficiaires|orderl(?:y|ies)|nurse aide", 1),
+    "Nursing": (r"soins infirmiers|infirmi[eè]re?s?\b|\bnurs(?:e|es|ing)\b(?! aide)", 1),
+    NURSING: (r"\bOIIA?Q\b|permis d['’?]infirmi\w+|nursing licen[cs]e|registered nurse licen[cs]e", 1),
+    HEALTH_ORDER: (r"permis d['’?]exercice|membre (?:en règle )?(?:de l['’?]|d['’?]un )ordre (?:professionnel|des (?!ing|infirm|comptab|CRHA))|professional order|\bOPPQ\b|\bOEQ\b|\bOPQ\b|\bOHDQ\b", 1),
+    "First aid / CPR": (r"\bRCR\b|\bCPR\b|premiers? (?:soins|secours)|first aid", 0.7),
+    "Safe patient handling (PDSB)": (r"\bPDSB\b|déplacement sécuritaire des bénéficiaires|patient (?:transfer|handling|lift)\w*", 1),
+    "Medication": (r"administration (?:de|des) médicaments|distribution de médicaments|administer(?:ing)? medications?|medication administration", 1),
+    "Long-term and senior care": (r"\bCHSLD\b|soins de longue durée|long-term care|résidences? (?:pour|de) (?:aînés|personnes âgées|retraités)|personnes âgées|\bseniors?['’]? (?:residence|care|home)|elderly", 1),
+    "Home care": (r"soins à domicile|(?:soutien|maintien) à domicile|home care", 1),
+    "Mental health": (r"santé mentale|mental health", 1),
+    "Dental care": (r"(?:hygiéniste|assistante?|clinique|cabinet|centre) dentaire|dental (?:clinic|office|assistant|hygien\w*|care)|dentist\w*", 1), "Pharmacy": (r"pharmac\w+", 1),
+    "Rehabilitation": (r"physioth\w+|ergoth\w+|réadaptation|rehabilitat\w+|occupational therap\w+|kinésiolog\w+", 1),
+    "Laboratory work": (r"laboratoires?\b|laborator(?:y|ies)\b|prélèvements?|blood samples?", 1),
+    "Infection control": (r"prévention des infections|infection (?:control|prevention)|stérilis\w+|sterili[sz]\w+", 1),
+    "Medical records": (r"dossiers? médica\w+|medical records?|\bDMÉ\b|\bEMR\b|dossiers patients", 1),
+    # Education and social services
+    "Teaching": (r"enseign\w+|\bteach(?:er|ers|ing)?\b|professeure?s?\b|chargée? de cours", 1),
+    TEACHING: (r"brevet d['’?]enseign\w+|autorisation (?:provisoire )?d['’?]enseigner|qualification légale|teaching (?:licen[cs]e|certificate|diploma)", 1),
+    "Lesson planning": (r"planifi\w+ (?:de |des |les )?(?:cours|leçons|activités)|lesson plan\w*|planification pédagogique|matériel (?:pédagogique|didactique)|(?:teaching|course) materials?", 1),
+    "Classroom management": (r"gestion de (?:la )?classe|classroom management", 1),
+    "Early childhood education": (r"petite enfance|early childhood|\bCPE\b|garderies?\b|services? de garde|child ?care|daycare", 1),
+    "Special needs support": (r"besoins particuliers|special needs|éducat\w+ spécialisée?s?|special education|\bTSA\b|autis\w+|\bdéficience|(?:students|children|clients) with (?:\w+ )?disabilit\w+", 1),
+    "Training adults": (r"formation (?:aux|des|d['’?]) ?(?:adultes|employés|utilisateurs)|formateur|formatrice|train(?:ing)? (?:staff|employees|users|adults)", 0.7),
+    "Counselling and support": (r"intervention (?:psychosociale|sociale|clinique|individuelle)|intervenante?s?\b|relation d['’?]aide|counsel\w+|social work\w*|travail(?:leur|leuse)? social\w*", 1),
+    "Case management": (r"plans? d['’?]intervention|gestion de cas|case management|intervention plans?", 1),
+    "Crisis intervention": (r"intervention (?:de|en situation de) crise|gestion de crises?|crisis (?:intervention|management)", 1),
+    "Addiction support": (r"dépendances (?:aux|à)\b|toxicomanie|addiction\w*|substance (?:use|abuse)", 1),
+    "Community work": (r"organismes? communautaires?|milieu communautaire|community (?:organi[sz]ation|outreach|services?)", 0.7),
+    # Engineering and automation
+    ENGINEER: (r"\bOIQ\b|ordre des ingénieurs|professional engineer\b|\bP\. ?Eng\b", 1),
+    "PLC programming": (r"\bPLCs?\b|automates? programmables?|programmation d['’?]automates?|Allen[- ]Bradley|RSLogix|Studio 5000|TIA Portal|ladder logic", 1),
+    "HMI / SCADA": (r"\bSCADA\b|\bHMI\b|\bIHM\b|interfaces? opérateurs?|FactoryTalk|Wonderware|Ignition", 1),
+    "Robotics": (r"robotique|robotics|robots?\b|\bFanuc\b|\bKUKA\b|\bABB\b", 1),
+    "Industrial automation": (r"automatisation (?:industrielle|de procédés)|contrôle de procédés|industrial automation|process control|automated (?:production|equipment|systems)|génie de la production automatisée", 1),
+    "Electrical / electronics": (r"électri(?:que|cité|cien)\w*|électroni\w+|electric\w*|electroni\w+|électroméca\w+|electromechanic\w*|électrotechnique", 1),
+    "Instrumentation and control": (r"instrumentation|régulation|capteurs|calibrat\w+|étalonnage", 1),
+    "Hydraulics / pneumatics": (r"hydrauli\w+|pneumati\w+", 1),
+    "Industrial maintenance": (r"(?:maintenance|entretien) (?:préventi\w+|industriel\w*|mécanique|de la machinerie|des équipements)|preventive maintenance|industrial (?:maintenance|mechanic\w*)|mécanique industrielle|millwright", 1),
+    "AutoCAD / drafting": (r"AutoCAD|\bCAO\b|\bDAO\b|\bCAD\b|dessin (?:technique|industriel)|drafting|\bRevit\b", 1),
+    "SolidWorks / 3D CAD": (r"SolidWorks|\bCATIA\b|\bInventor\b|\bCreo\b", 1),
+    "Reading plans / schematics": (r"lecture (?:de|des) (?:plans|schémas)|lire (?:des|les) (?:plans|schémas)|blueprints?|schematics?|technical drawings", 1),
+    "Machining / CNC": (r"\bCNC\b|usinage|machining|machiniste|\bG-code\b", 1), "Welding": (r"soud(?:age|ure|eur|euse)\b|\bweld\w*", 1),
+    "Lean / Six Sigma": (r"\bLean\b|Six Sigma|\bKaizen\b|\b5S\b", 1),
+    "Quality control": (r"contrôle de (?:la )?qualité|assurance[- ]qualité|quality (?:control|assurance)|\bISO 9001\b", 0.7),
+    "Health and safety": (r"\bSST\b|santé(?: et| et la)? sécurité|\bCNESST\b|occupational health|safety (?:standards|procedures|regulations)", 0.7),
+    # General
+    "Team supervision": (r"supervis\w+|gestion d['’?](?:équipe|une équipe)|team lead\w*|encadrement", 0.7),
 }
 SKILLS = {name: (re.compile(pattern, re.I if name not in ("R", "SAS", "Go") else 0), weight)
           for name, (pattern, weight) in SKILLS.items()}
+
+# These only count in their own fields. Elsewhere the same words mean something
+# else: software "dépendances", a dental plan, or "Lean" in an IT ad.
+CARE = {HEALTH, SOCIAL, SCHOOLS}
+SECTORS = [
+    ({FINANCE, OFFICE}, ["Payroll", "Accounts payable / receivable", "Taxes", "Accounting software", "Human resources"]),
+    ({FINANCE, OFFICE, HEALTH, SCHOOLS, SOCIAL}, ["Office administration", "Scheduling", "Data entry", "Customer service"]),
+    ({HEALTH}, ["Nursing", NURSING, HEALTH_ORDER, "Dental care", "Pharmacy", "Laboratory work", "Infection control",
+                "Medical records", "Medication", "Safe patient handling (PDSB)"]),
+    (CARE, ["Patient care", "First aid / CPR", "Long-term and senior care", "Home care", "Mental health", "Rehabilitation",
+            "Early childhood education", "Special needs support", "Counselling and support", "Case management",
+            "Crisis intervention", "Addiction support", "Community work"]),
+    ({SCHOOLS}, ["Teaching", TEACHING, "Lesson planning", "Classroom management"]),
+    ({ENGINEERING}, [ENGINEER, "PLC programming", "HMI / SCADA", "Robotics", "Industrial automation", "Electrical / electronics",
+                     "Instrumentation and control", "Hydraulics / pneumatics", "Industrial maintenance", "AutoCAD / drafting",
+                     "SolidWorks / 3D CAD", "Reading plans / schematics", "Machining / CNC", "Welding", "Lean / Six Sigma",
+                     "Quality control", "Health and safety"]),
+]
+SECTOR_FIELDS = set().union(*(fields for fields, _ in SECTORS))
+SECTOR_OF = {name: fields for fields, names in SECTORS for name in names}
+BENEFITS = re.compile(r"\b(?:Health|Financial|Long term|Other) benefits: .*", re.S)
 
 # Knowing one of these counts for part of the other.
 RELATED = {
@@ -64,6 +147,13 @@ RELATED = {
     "DAX / Power Query": ["Power BI"], "Tableau": ["Power BI"], "Power BI": ["Tableau", "Excel"],
     "Power Automate / Apps": ["Process automation"], "ETL / data warehouse": ["SQL"], "Data modelling": ["SQL"],
     "AWS": ["Azure"], "Azure": ["AWS"], "Hardware support": ["User support"], "PowerShell": ["Python"],
+    "Safe patient handling (PDSB)": ["Patient care"], "Home care": ["Patient care"], "Long-term and senior care": ["Patient care"],
+    "Medication": ["Nursing"], "Patient care": ["Nursing"], "Lesson planning": ["Teaching"], "Classroom management": ["Teaching"],
+    "Special needs support": ["Early childhood education"], "Case management": ["Counselling and support"],
+    "Crisis intervention": ["Counselling and support"], "HMI / SCADA": ["PLC programming"],
+    "Industrial automation": ["PLC programming"], "Instrumentation and control": ["PLC programming", "Electrical / electronics"],
+    "SolidWorks / 3D CAD": ["AutoCAD / drafting"], "AutoCAD / drafting": ["SolidWorks / 3D CAD"],
+    "Accounts payable / receivable": ["Accounting / finance"], "Accounting software": ["Accounting / finance"],
     "Dynamics 365": [".NET", "ERP"], "Microsoft 365": ["Windows", "Excel"],
 }
 
@@ -91,32 +181,27 @@ REMOTE = re.compile(r"100 ?% (?:remote|t[ée]l[ée]travail|[àa] distance)|fully
                     r"|\bremote\b|t[ée]l[ée]travail|travail [àa] distance|work from home", re.I)
 HYBRID = re.compile(r"hybrid\w*", re.I)
 
-# The job's title decides its field first, because Job Bank's own category is often
+# A tech job's title decides its field first, because Job Bank's own category is often
 # too broad ("information systems specialist"). The category is the fallback.
 FIELD_TITLES = [(name, re.compile(pattern, re.I)) for name, pattern in (
     ("Cybersecurity", r"s[eé]curit[eé]|security|cyber"),
     ("Data and databases", r"donn[eé]es|\bdata\b|database|statisti|\bBI\b|business intelligence|intelligence d['’?]affaires|machine learning|actua"),
-    ("Finance analysis", r"financ|investi|investment|placement|credit|cr[eé]dit|tr[eé]sorerie"),
+    (FINANCE, r"financ|investi|investment|placement|credit|cr[eé]dit|tr[eé]sorerie"),
     ("IT support and networks", r"soutien|support|help ?desk|technicien|technician|r[eé]seau|network|administrateur.{0,12}syst[eè]me|system admin|centre de services"),
     ("Programming", r"programm|d[eé]velopp|develop|software|logiciel|full[- ]?stack|back[- ]?end|front[- ]?end|\bweb\b|\.net\b"),
     ("Architecture and cloud", r"architect|cloud|infonuag|devops|infrastructure"),
     ("Business and systems analysis", r"analyst|conseill|consult|affaires|business|fonctionnel|pilote|ERP|SAP"),
 )]
-FIELD_CODES = {
-    "11101": "Finance analysis", "21210": "Data and databases", "21211": "Data and databases",
-    "21223": "Data and databases", "21220": "Cybersecurity", "22220": "IT support and networks",
-    "22221": "IT support and networks", "22222": "Programming", "21230": "Programming", "21231": "Programming",
-    "21232": "Programming", "21233": "Programming", "21234": "Programming",
+TECH_CODES = {
+    "21210": "Data and databases", "21211": "Data and databases", "21223": "Data and databases",
+    "21220": "Cybersecurity", "22220": "IT support and networks", "22221": "IT support and networks",
+    "21221": "Business and systems analysis", "21222": "Business and systems analysis",
 }
 
-LOCAL_CITY = re.compile(r"^(?:Québec|Quebec City|Lévis|Levis)\b", re.I)
 LOCAL_TITLE = re.compile(r"Ville de Québec|Quebec City|région de Québec|\bLévis\b", re.I)
-NEARBY = re.compile(r"^(?:L'Ancienne-Lorette|Saint-Augustin-de-Desmaures|Beaupré|Boischatel|Donnacona|Pont-Rouge"
-                    r"|Saint-Raymond|Portneuf|Lac-Beauport|Stoneham|Sainte-Catherine-de-la-Jacques-Cartier|Shannon"
-                    r"|Sainte-Marie|Saint-Georges|Thetford Mines|Montmagny|Saint-Henri|Saint-Anselme|Saint-Apollinaire"
-                    r"|Sainte-Claire|Beauceville|Saint-Joseph-de-Beauce|Scott|Saint-Isidore|Saint-Lambert-de-Lauzon"
-                    r"|Saint-Agapit|Sainte-Croix|Laurier-Station|Saint-Antoine-de-Tilly|Wendake|Neuville|Baie-Saint-Paul"
-                    r"|La Malbaie|Saint-Charles-de-Bellechasse|Lac-Etchemin|Sainte-Brigitte-de-Laval)\b", re.I)
+# Occupations that need a licence: without it, an application is rarely considered.
+LICENCES = [NURSING, HEALTH_ORDER, TEACHING, ENGINEER]
+
 
 def skills_in(text):
     """Return {skill: weight}. Skills only mentioned as a bonus weigh half."""
@@ -187,21 +272,23 @@ def workplace(job):
     return "On site"
 
 
-def area(job):
-    title = job.get("source_title") or ""
-    if LOCAL_CITY.search(job.get("city") or "") or LOCAL_TITLE.search(title):
-        return "Local"
-    if NEARBY.search(job.get("city") or ""):
-        return "Nearby"
-    return "Remote in Quebec" if workplace(job) == "Remote" else "Elsewhere in Quebec"
+def place_of(job):
+    """The town the work is in. Some firms list their own office instead of the client's."""
+    found = LOCAL_TITLE.search(job.get("source_title") or "")
+    if found:
+        return "Lévis" if "vis" in found[0] else "Québec"
+    return job.get("city") or ""
 
 
 def field_of(job):
+    field = FIELD_OF_CODE.get(job.get("noc"), TECH)
+    if field != TECH:
+        return field
     for title in (job.get("source_title"), job.get("title")):
         for name, pattern in FIELD_TITLES:
             if title and pattern.search(title):
                 return name
-    return FIELD_CODES.get(job.get("noc"), "Business and systems analysis")
+    return TECH_CODES.get(job.get("noc"), "Programming")
 
 
 def analyse(job):
@@ -209,11 +296,17 @@ def analyse(job):
     title = f"{job.get('title') or ''} {job.get('source_title') or ''}"
     own_title, text = job.get("source_title") or job.get("title") or "", job.get("description") or ""
     french, english = languages_needed(job)
+    field = field_of(job)
+    sector = field if field in SECTOR_FIELDS else TECH
+    skills = {name: weight for name, weight in skills_in(f"{title}. {BENEFITS.sub('', text)}").items()
+              if sector in SECTOR_OF.get(name, {sector})}
+    skills.update((name, 1) for name in ALWAYS_NEEDS.get(job.get("noc"), []))
+    town = place_of(job)
     return {
-        "skills": skills_in(f"{title}. {text}"),
+        "skills": skills,
         "years": years_needed(job), "education": education_needed(job),
         "french": french, "english": english,
-        "area": area(job), "work": workplace(job), "field": field_of(job),
+        "place": town, "km": km_from_levis(town), "work": workplace(job), "field": field,
         "senior": bool(SENIOR.search(own_title)), "intern": bool(INTERN.search(own_title)),
         "certs": sorted(set(CERTS.findall(text))), "certs_optional": bool(OPTIONAL.search(text)),
     }
@@ -223,6 +316,6 @@ def rules():
     """The lists the website shares, so there is only one copy of each."""
     return {
         "skills": {name: [pattern.pattern, bool(pattern.flags & re.I)] for name, (pattern, _) in SKILLS.items()},
-        "related": RELATED,
+        "related": RELATED, "licences": LICENCES,
         "education": [[level, label, pattern, level != 1] for level, label, pattern in EDUCATION],
     }

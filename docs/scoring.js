@@ -6,7 +6,7 @@ const RELATED_CREDIT = 0.5;
 const STEPS = ["Long shot", "Low", "Fair", "Good"];
 export const EDUCATION = {1: "High school", 2: "College (DEC/AEC)", 3: "Bachelor's", 4: "Master's", 5: "Doctorate"};
 
-export function score(job, profile, related) {
+export function score(job, profile, {related = {}, licences = []} = {}) {
   const known = new Set(profile.skills), have = [], partial = [], missing = [], reasons = [], parts = [];
   let got = 0, total = 0, drops = 0;
   for (const [name, weight] of Object.entries(job.skills).sort((a, b) => b[1] - a[1])) {
@@ -17,6 +17,7 @@ export function score(job, profile, related) {
   }
   // With one or two skills listed the share says little, so pull it towards 50%.
   if (total) parts.push([75, (got + 0.5) / (total + 1)]);
+  for (const name of licences) if (missing.includes(name)) { reasons.push("Needs: " + name); drops += 2; }
   if (job.years != null) {
     const gap = job.years - profile.years;
     parts.push([15, gap <= 0 ? 1 : Math.max(0, 1 - gap / 5)]);
