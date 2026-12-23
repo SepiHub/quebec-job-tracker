@@ -1,0 +1,147 @@
+"""Checks the website in Chrome. Needs `pip install playwright`; skipped without it."""
+import functools
+import io
+import re
+import threading
+import unittest
+import zipfile
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+try:
+    from playwright.sync_api import expect, sync_playwright
+except ImportError:
+    raise unittest.SkipTest("playwright is not installed")
+
+DOCS = Path(__file__).parent.parent / "docs"
+FRENCH = """Alex Tremblay
+Expérience professionnelle
+Programmeur-analyste, Acme            janvier 2020 à mars 2023
+Développement en C# et .NET, base de données MS SQL, macros Excel
+Analyste d'affaires, Beta           mars 2022 - juin 2025
+Automatisation de processus, soutien aux utilisateurs
+Formation
+DEC en informatique, Cégep            2015 - 2018
+Langues
+Français : langue maternelle
+Anglais : intermédiaire
+"""
+JOB = {"skills": {"C#": 1, ".NET": 1, "SQL": 1, "Git": 1}, "years": 3, "education": 2, "french": True, "english": False,
+       "work": "On site", "senior": False, "intern": False, "certs": [], "certs_optional": False}
+ME = {"years": 5, "education": 2, "french": "fluent", "english": "fluent", "skills": ["C#", ".NET", "SQL", "Git"]}
+
+
+def docx(text):
+    out = io.BytesIO()
+    body = "".join(f"<w:p><w:r><w:t>{line}</w:t></w:r></w:p>" for line in text.splitlines())
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", f"<w:document>{body}</w:document>")
+    return out.getvalue()
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript"}
+
+    def log_message(self, *args):
+        pass
+
+
+class Site(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(DOCS)))
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.server.server_port}/"
+        cls.play = sync_playwright().start()
+        cls.browser = cls.play.chromium.launch(channel="chrome")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close(), cls.play.stop(), cls.server.shutdown(), cls.server.server_close()
+
+    def setUp(self):
+        self.context = self.browser.new_context()
+        self.addCleanup(self.context.close)
+        self.page, self.errors, self.requests = self.context.new_page(), [], []
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.on("console", lambda line: line.type == "error" and self.errors.append(line.text))
+        self.page.on("request", self.requests.append)
+        self.page.goto(self.url)
+        self.page.wait_for_selector(".job")
+
+    def score(self, job=None, me=None):
+        return self.page.evaluate("async ([job, me]) => (await import('./scoring.js')).score(job, me, {})",
+                                  [{**JOB, **(job or {})}, {**ME, **(me or {})}])
+
+    def suggest(self, text):
+        return self.page.evaluate("async text => (await import('./cv.js')).suggest(text, (await (await fetch('data/jobs.json')).json()).rules)", text)
+
+    def read_cv(self, name, data):
+        self.page.set_input_files("#cvFile", {"name": name, "mimeType": "", "buffer": data})
+        expect(self.page.locator("#cvResult")).to_have_text(re.compile(r"^(?!Reading…).+", re.S))
+        return self.page.inner_text("#cvResult")
+
+    def test_odds(self):
+        self.assertGreaterEqual(self.score()["match"], 85)
+        self.assertEqual(self.score()["odds"], "Good")
+        self.assertEqual(self.score({"years": 10})["odds"], "Low")
+        self.assertEqual(self.score({"work": "Remote"})["odds"], "Fair")
+        self.assertEqual(self.score(me={"french": "none"})["odds"], "Low")
+        self.assertEqual(self.score({"skills": {}})["odds"], "Not enough info")
+
+    def test_cv_text(self):
+        found = self.suggest(FRENCH)
+        self.assertEqual((found["years"], found["education"], found["french"], found["english"]), (6, 2, "fluent", "working"))
+        for skill in ("C#", ".NET", "SQL Server", "VB / VBA macros", "Business analysis", "Process automation"):
+            self.assertIn(skill, found["skills"])
+        self.assertNotIn("years", self.suggest("Education\nDEC 2015 - 2018"))
+        # Two-column CVs come out scrambled, with work dates under another heading.
+        self.assertEqual(self.suggest("Expériences de travail\nAnalyste 2022-2025\n.COMPÉTENCES TECHNIQUES\nC#\nProgrammeur\n2020-2021")["years"], 4)
+        self.assertEqual(set(self.suggest("Worked with Python.")), {"skills"})
+
+    def test_cv_files_stay_in_the_browser(self):
+        self.assertIn("6 years", self.read_cv("cv.docx", docx(FRENCH)))
+        printer = self.context.new_page()
+        printer.set_content(f"<pre>{FRENCH}</pre>")
+        self.assertIn("6 years", self.read_cv("cv.pdf", printer.pdf()))
+        self.assertIn("could not be read", self.read_cv("bad.pdf", b"%PDF-1.4 junk"))
+        self.assertIn("could not be read", self.read_cv("bad.docx", b"PK junk"))
+        self.assertIn("Use a PDF", self.read_cv("cv.exe", b"hello"))
+        for request in self.requests:
+            self.assertTrue(request.url.startswith((self.url, "data:", "blob:")), request.url)
+            self.assertEqual((request.method, request.post_data), ("GET", None))
+        self.assertNotIn("Tremblay", self.page.evaluate("JSON.stringify(localStorage)"))
+        blocked = self.page.evaluate("fetch('https://example.com/').then(() => false, () => true)")
+        self.assertTrue(blocked)
+
+    def test_page(self):
+        page, count = self.page, lambda: int(self.page.inner_text("#count").split()[0])
+        self.assertEqual(page.locator(".match").count(), 0)
+        page.click("#sample")
+        page.wait_for_selector(".match")
+        page.select_option("#area", "all")
+        everything = count()
+        self.assertEqual(sum(int(line.split(" of ")[1].split()[0]) for line in page.locator(".field .n").all_inner_texts()), everything)
+        page.locator(".field").first.click()
+        self.assertLess(count(), everything)
+        page.locator(".field[aria-pressed=true]").click()
+        page.fill("#match", "60")
+        self.assertTrue(all(int(text[:-1]) >= 60 for text in page.locator(".match b").all_inner_texts()))
+        page.fill("#match", "0")
+        page.locator(".job select").first.select_option("applied")
+        page.locator(".job summary").first.click()
+        page.locator(".job textarea").first.fill("Called <b>HR</b>")
+        page.locator("#q").click()
+        page.reload()
+        page.wait_for_selector(".match")
+        page.select_option("#mine", "applied")
+        self.assertEqual(count(), 1)
+        self.assertEqual(page.locator(".job textarea").input_value(), "Called <b>HR</b>")
+        page.set_viewport_size({"width": 360, "height": 800})
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
+        self.assertEqual(self.errors, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

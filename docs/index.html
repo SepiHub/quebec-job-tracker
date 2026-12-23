@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self' blob:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Current analyst, IT and programming jobs in Quebec, matched with your CV in your browser.">
+<title>Quebec Tech Job Tracker</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>Quebec Tech Job Tracker</h1><div class="soft small" id="status" role="status">Loading…</div></div>
+  <button id="showProfile" aria-expanded="false" aria-controls="profile">Edit profile</button>
+</header>
+<div class="panel" id="drop">
+  <h2>Match jobs with your CV</h2>
+  <p class="soft small">Your CV is read inside your browser. It is never uploaded or saved, and only the profile made from it stays in this browser.</p>
+  <div class="actions">
+    <label class="pick">Choose your CV<input id="cvFile" type="file" accept=".pdf,.docx,.txt"></label>
+    <button id="sample">Try a sample CV</button>
+    <span class="soft small">PDF, Word or text. You can also drop it here.</span>
+  </div>
+  <details><summary>Paste the text instead</summary><textarea id="cvText" aria-label="CV text"></textarea><button id="cvRead">Read this text</button></details>
+  <p id="cvResult" role="status" hidden></p>
+</div>
+<form class="panel" id="profile" hidden>
+  <h2>Your profile</h2>
+  <div class="filters">
+    <label class="f">Years of experience<input name="years" type="number" min="0" max="50" required></label>
+    <label class="f">Highest education<select name="education"><option value="0">Choose…</option><option value="1">High school / DEP</option><option value="2">College (DEC or AEC)</option><option value="3">Bachelor's</option><option value="4">Master's</option><option value="5">Doctorate</option></select></label>
+    <label class="f">French<select name="french"><option value="">Choose…</option><option value="fluent">Fluent</option><option value="working">Can work in it</option><option value="none">Not enough to work</option></select></label>
+    <label class="f">English<select name="english"><option value="">Choose…</option><option value="fluent">Fluent</option><option value="working">Can work in it</option><option value="none">Not enough to work</option></select></label>
+  </div>
+  <div class="skills" id="skills"></div>
+  <div class="actions"><button class="main">Save profile</button><button type="button" id="clear">Clear my profile</button></div>
+</form>
+<div class="panel filters" id="filters">
+  <label class="f">Search<input id="q" type="search" placeholder="Title, employer, skill"></label>
+  <label class="f">Date posted<select id="days"><option value="999">Any time</option><option value="1">Last 24 hours</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option></select></label>
+  <label class="f">Where<select id="area"><option value="near">Near Lévis and Quebec City</option><option value="both">Near me + remote</option><option value="Remote in Quebec">Remote only</option><option value="all">All of Quebec</option></select></label>
+  <label class="f">Odds<select id="odds"><option value="all">Any</option><option value="3">Good</option><option value="2">Fair or better</option><option value="1">Low or better</option></select></label>
+  <label class="f"><span id="matchLabel">Match: any</span><input id="match" type="range" min="0" max="95" step="5" value="0" aria-labelledby="matchLabel"></label>
+  <label class="f">My list<select id="mine"><option value="open">Not hidden</option><option value="new">Not looked at yet</option><option value="saved">Saved</option><option value="applied">Applied</option><option value="interview">Interview</option><option value="offer">Offer</option><option value="rejected">Rejected</option><option value="hidden">Hidden</option></select></label>
+  <label class="f">Sort by<select id="sort"><option value="odds">Best odds</option><option value="match">Match %</option><option value="posted">Newest</option><option value="pay">Pay</option></select></label>
+</div>
+<section aria-labelledby="fieldsTitle">
+  <h2 id="fieldsTitle">Fields</h2>
+  <div class="soft small" id="fieldsNote"></div>
+  <div class="fields" id="fields"></div>
+</section>
+<div class="count"><strong id="count"></strong><span class="soft small">Odds are a rule of thumb, not a real probability.</span></div>
+<main id="list"></main>
+<footer class="soft small">
+  <p>Job facts come from <a href="https://www.jobbank.gc.ca/jobsearch/">Job Bank</a> (Employment and Social Development Canada) and its partner sites. This is an unofficial copy, so check each ad before applying. <a href="https://github.com/SepiHub/quebec-job-tracker">How it works</a></p>
+</footer>
+</div>
+</body>
+</html>

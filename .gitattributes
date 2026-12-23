@@ -1,0 +1,2 @@
+docs/vendor/** -text linguist-vendored
+* text=auto eol=lf
