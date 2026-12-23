@@ -2,6 +2,8 @@
 // Match % is a weighted share. Odds is a rule of thumb in four steps, not a
 // probability: it starts from the match and drops for gaps that usually get an
 // application rejected.
+import {fit} from "./background.js";
+
 const RELATED_CREDIT = 0.5;
 const STEPS = ["Long shot", "Low", "Fair", "Good"];
 export const EDUCATION = {1: "High school", 2: "College (DEC/AEC)", 3: "Bachelor's", 4: "Master's", 5: "Doctorate"};
@@ -18,6 +20,9 @@ export function score(job, profile, {related = {}, licences = []} = {}) {
   // With one or two skills listed the share says little, so pull it towards 50%.
   if (total) parts.push([75, (got + 0.5) / (total + 1)]);
   for (const name of licences) if (missing.includes(name)) { reasons.push("Needs: " + name); drops += 2; }
+  const fits = fit(job.field, profile.background);
+  if (fits != null) parts.push([25, fits]);
+  if (fits === 0) reasons.push("Outside your past jobs and studies");
   if (job.years != null) {
     const gap = job.years - profile.years;
     parts.push([15, gap <= 0 ? 1 : Math.max(0, 1 - gap / 5)]);

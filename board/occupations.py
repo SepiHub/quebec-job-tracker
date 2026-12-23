@@ -18,12 +18,13 @@ FIELDS = {
 }
 FIELD_OF_CODE = {code: field for field, codes in FIELDS.items() for code in codes.split()}
 
-NURSING, HEALTH_ORDER = "Nursing licence (OIIQ / OIIAQ)", "Health professional licence"
+NURSE, PRACTICAL_NURSE = "Nurse licence (OIIQ)", "Practical nurse licence (OIIAQ)"
+NURSE_PRACTITIONER, HEALTH_ORDER = "Nurse practitioner certificate (IPS)", "Health professional licence"
 TEACHING, ENGINEER = "Teaching licence", "Engineer licence (OIQ)"
 
 # What an occupation always needs, even when the ad doesn't spell it out.
 ALWAYS_NEEDS = {
-    "31301": ["Nursing", NURSING], "31302": ["Nursing", NURSING], "32101": ["Nursing", NURSING],
+    "31301": ["Nursing", NURSE], "31302": ["Nursing", NURSE_PRACTITIONER], "32101": ["Nursing", PRACTICAL_NURSE],
     **{code: [HEALTH_ORDER] for code in "31103 31112 31120 31121 31200 31202 31203 32111 32120 32121 32103".split()},
     "33102": ["Patient care"], "33100": ["Dental care"], "32111": ["Dental care", HEALTH_ORDER], "33103": ["Pharmacy"],
     "32124": ["Pharmacy"], "31120": ["Pharmacy", HEALTH_ORDER], "31202": ["Rehabilitation", HEALTH_ORDER],

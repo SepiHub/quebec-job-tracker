@@ -71,7 +71,7 @@ class Site(unittest.TestCase):
         self.page.wait_for_selector(".job")
 
     def score(self, job=None, me=None):
-        return self.page.evaluate("async ([job, me]) => (await import('./scoring.js')).score(job, me, {licences: ['Nursing licence (OIIQ / OIIAQ)']})",
+        return self.page.evaluate("async ([job, me]) => (await import('./scoring.js')).score(job, me, {licences: ['Nurse licence (OIIQ)']})",
                                   [{**JOB, **(job or {})}, {**ME, **(me or {})}])
 
     def suggest(self, text):
@@ -88,7 +88,7 @@ class Site(unittest.TestCase):
         self.assertEqual(self.score({"years": 10})["odds"], "Low")
         self.assertEqual(self.score({"work": "Remote"})["odds"], "Fair")
         self.assertEqual(self.score(me={"french": "none"})["odds"], "Low")
-        self.assertEqual(self.score({"skills": {**JOB["skills"], "Nursing licence (OIIQ / OIIAQ)": 1}})["odds"], "Low")
+        self.assertEqual(self.score({"skills": {**JOB["skills"], "Nurse licence (OIIQ)": 1}})["odds"], "Low")
         self.assertEqual(self.score({"skills": {}})["odds"], "Not enough info")
 
     def test_cv_text(self):
@@ -99,11 +99,22 @@ class Site(unittest.TestCase):
         self.assertNotIn("years", self.suggest("Education\nDEC 2015 - 2018"))
         # Two-column CVs come out scrambled, with work dates under another heading.
         self.assertEqual(self.suggest("Expériences de travail\nAnalyste 2022-2025\n.COMPÉTENCES TECHNIQUES\nC#\nProgrammeur\n2020-2021")["years"], 4)
-        self.assertEqual(set(self.suggest("Worked with Python.")), {"skills"})
+        self.assertEqual(set(self.suggest("Worked with Python.")), {"skills", "background"})
+
+    def test_background(self):
+        read = lambda text: self.suggest(text)["background"]
+        self.assertEqual(read("Infirmière auxiliaire\n2019 - 2025\nFormation\nDEP Soins infirmiers"), {"worked": ["Health care"], "studied": ["Health care"]})
+        self.assertEqual(read("Work experience\nJan 2020 - present\nAccountant\nAcme\nEducation\nBachelor of Computer Science"),
+                         {"worked": ["Accounting and finance"], "studied": ["Programming", "IT support and networks"]})
+        self.assertEqual(read("Objectif : analyste\nProjets\nProgrammeur 2020"), {"worked": [], "studied": []})
+        job, me = {"field": "Programming"}, lambda **found: {"background": {"worked": [], "studied": [], **found}}
+        scores = [self.score(job, me(**found))["match"] for found in ({"worked": ["Programming"]}, {"studied": ["Programming"]}, {"worked": ["Cybersecurity"]}, {"worked": ["Health care"]})]
+        self.assertEqual(scores, sorted(set(scores), reverse=True))
+        self.assertEqual(self.score(job, me()), self.score(job))
 
     def test_other_professions(self):
         cases = {
-            "Infirmière clinicienne au CHSLD\nMembre de l'OIIQ. Soins infirmiers, administration de médicaments, RCR": {"Nursing", "Nursing licence (OIIQ / OIIAQ)", "Medication", "Long-term and senior care", "First aid / CPR"},
+            "Infirmière clinicienne au CHSLD\nMembre de l'OIIQ. Soins infirmiers, administration de médicaments, RCR": {"Nursing", "Nurse licence (OIIQ)", "Medication", "Long-term and senior care", "First aid / CPR"},
             "Enseignante au primaire, brevet d'enseignement\nGestion de classe et planification des cours": {"Teaching", "Teaching licence", "Classroom management", "Lesson planning"},
             "Technicien en automatisation industrielle\nProgrammation d'automates Allen-Bradley, SCADA, électricité, pneumatique": {"PLC programming", "HMI / SCADA", "Industrial automation", "Electrical / electronics", "Hydraulics / pneumatics"},
         }
@@ -120,6 +131,14 @@ class Site(unittest.TestCase):
         expect(page.locator("#cvTitle")).to_have_text("Your CV profile is saved")
         expect(page.locator(".match").first).to_be_visible()
         self.assertIn("6 years", page.inner_text("#cvSaved"))
+        page.click("#showProfile")
+        ticked = lambda kind: page.locator(f"#{kind} input:checked").evaluate_all("all => all.map(x => x.value)")
+        self.assertEqual((ticked("worked"), ticked("studied")), (["Programming", "Business and systems analysis"], ["Programming", "IT support and networks"]))
+        page.locator("#worked label", has_text="Programming").click()
+        page.click("#profile button.main")
+        page.reload()
+        page.wait_for_selector(".match")
+        self.assertEqual(ticked("worked"), ["Business and systems analysis"])
         page.click("#forget")
         page.reload()
         expect(page.locator("#cvTitle")).to_have_text("Match jobs with your CV")

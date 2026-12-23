@@ -5,8 +5,10 @@ The website compares these facts with a visitor's profile (docs/scoring.js).
 import re
 
 from occupations import (ALWAYS_NEEDS, EDUCATION as SCHOOLS, ENGINEER, ENGINEERING, FIELD_OF_CODE, FINANCE, HEALTH,
-                         HEALTH_ORDER, NURSING, OFFICE, SOCIAL, TEACHING, TECH)
+                         HEALTH_ORDER, NURSE, NURSE_PRACTITIONER, OFFICE, PRACTICAL_NURSE, SOCIAL, TEACHING, TECH)
 from places import km_from_levis
+
+NURSING = [NURSE, PRACTICAL_NURSE, NURSE_PRACTITIONER]
 
 # name: (pattern, weight). Weight 1 is a hard skill, 0.4 a common or soft one.
 SKILLS = {
@@ -68,7 +70,9 @@ SKILLS = {
     # Health
     "Patient care": (r"soins (?:de base|d['’?]hygiène|aux (?:patients|résidents|usagers|bénéficiaires)|personnels)|patient care|personal care|bedside|préposée? aux bénéficiaires|orderl(?:y|ies)|nurse aide", 1),
     "Nursing": (r"soins infirmiers|infirmi[eè]re?s?\b|\bnurs(?:e|es|ing)\b(?! aide)", 1),
-    NURSING: (r"\bOIIA?Q\b|permis d['’?]infirmi\w+|nursing licen[cs]e|registered nurse licen[cs]e", 1),
+    NURSE: (r"\bOIIQ\b|registered nurse|infirmi[eè]re? (?:clinicien|autorisé)\w*", 1),
+    PRACTICAL_NURSE: (r"\bOIIAQ\b|infirmi[eè]re?s? auxiliaire|(?:licensed|registered) (?:practical nurse|nursing assistant)", 1),
+    NURSE_PRACTITIONER: (r"infirmi[eè]re? praticien\w*|nurse practitioner|\bIPSPL\b", 1),
     HEALTH_ORDER: (r"permis d['’?]exercice|membre (?:en règle )?(?:de l['’?]|d['’?]un )ordre (?:professionnel|des (?!ing|infirm|comptab|CRHA))|professional order|\bOPPQ\b|\bOEQ\b|\bOPQ\b|\bOHDQ\b", 1),
     "First aid / CPR": (r"\bRCR\b|\bCPR\b|premiers? (?:soins|secours)|first aid", 0.7),
     "Safe patient handling (PDSB)": (r"\bPDSB\b|déplacement sécuritaire des bénéficiaires|patient (?:transfer|handling|lift)\w*", 1),
@@ -124,7 +128,7 @@ SECTORS = [
     ({TECH, FINANCE, OFFICE, ENGINEERING}, ["Agile / Scrum", "REST APIs"]),
     ({FINANCE, OFFICE}, ["Payroll", "Accounts payable / receivable", "Taxes", "Accounting software", "Human resources"]),
     ({FINANCE, OFFICE, HEALTH, SCHOOLS, SOCIAL}, ["Office administration", "Scheduling", "Data entry", "Customer service"]),
-    ({HEALTH}, ["Nursing", NURSING, HEALTH_ORDER, "Dental care", "Pharmacy", "Laboratory work", "Infection control",
+    ({HEALTH}, ["Nursing", *NURSING, HEALTH_ORDER, "Dental care", "Pharmacy", "Laboratory work", "Infection control",
                 "Medical records", "Medication", "Safe patient handling (PDSB)"]),
     (CARE, ["Patient care", "First aid / CPR", "Long-term and senior care", "Home care", "Mental health", "Rehabilitation",
             "Early childhood education", "Special needs support", "Counselling and support", "Case management",
@@ -141,6 +145,7 @@ BENEFITS = re.compile(r"\b(?:Health|Financial|Long term|Other) benefits: .*", re
 
 # Knowing one of these counts for part of the other.
 RELATED = {
+    PRACTICAL_NURSE: [NURSE, NURSE_PRACTITIONER], NURSE: [NURSE_PRACTITIONER],
     "SQL Server": ["SQL"], "SQLite": ["SQL"], "PostgreSQL": ["SQL"], "MySQL": ["SQL"], "Oracle": ["SQL"],
     "SQL": ["SQL Server", "SQLite", "PostgreSQL", "MySQL", "Oracle"], "C#": [".NET", "Java"], ".NET": ["C#"],
     "Java": ["C#"], "TypeScript": ["JavaScript"], "React": ["JavaScript"], "Angular": ["JavaScript"],
@@ -201,7 +206,7 @@ TECH_CODES = {
 
 LOCAL_TITLE = re.compile(r"Ville de Québec|Quebec City|région de Québec|\bLévis\b", re.I)
 # Occupations that need a licence: without it, an application is rarely considered.
-LICENCES = [NURSING, HEALTH_ORDER, TEACHING, ENGINEER]
+LICENCES = [*NURSING, HEALTH_ORDER, TEACHING, ENGINEER]
 
 
 def skills_in(text):
@@ -306,6 +311,8 @@ def analyse(job):
     sector = field if field in SECTOR_FIELDS else TECH
     skills = {name: weight for name, weight in skills_in(f"{title}. {BENEFITS.sub('', text)}").items()
               if sector in SECTOR_OF.get(name, {sector})}
+    # Ads often name other nurses on the team, so the occupation decides the licence.
+    skills = {name: weight for name, weight in skills.items() if name not in NURSING}
     skills.update((name, 1) for name in ALWAYS_NEEDS.get(job.get("noc"), [])
                   if FIELD_OF_CODE[job["noc"]] in (field, TECH))
     town = place_of(job)

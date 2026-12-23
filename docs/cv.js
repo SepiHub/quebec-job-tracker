@@ -1,6 +1,8 @@
 // Reads a CV (PDF, Word or text) in the browser and suggests profile values.
 // Nothing here sends the CV anywhere, and the page's security policy only lets
 // it talk to its own site.
+import {background} from "./background.js";
+
 const MONTHS = {jan:1, fev:2, feb:2, mar:3, avr:4, apr:4, mai:5, may:5, juin:6, jun:6, juil:7, jul:7, aou:8, aug:8, sep:9, oct:10, nov:11, dec:12};
 const MONTH = side => `(?:(?<m${side}>jan|f[eé]v|feb|mars?|avr|apr|mai|may|juin|juil|june?|july?|ao[uû]|aug|sept?|oct|nov|d[eé]c)[a-zéû]*\\.?\\s*|(?<n${side}>\\d{1,2})\\s*/\\s*)?`;
 const RANGE = new RegExp(MONTH(1) + "\\b(?<y1>(?:19|20)\\d\\d)\\s*(?:-|–|—|à|to|au|jusqu['’]à)\\s*(?:" + MONTH(2)
@@ -120,6 +122,7 @@ export function suggest(text, rules) {
   const found = {skills: Object.entries(rules.skills).filter(([, [pattern, anyCase]]) => new RegExp(pattern, anyCase ? "i" : "").test(text)).map(([name]) => name)};
   const levels = rules.education.filter(([, , pattern, anyCase]) => new RegExp(pattern, anyCase ? "i" : "").test(text)).map(([level]) => level);
   const years = yearsWorked(text), french = languageLevel(text, "fran[cç]ais|french"), english = languageLevel(text, "anglais|english");
+  found.background = background(text);
   if (years != null) found.years = years;
   if (levels.length) found.education = Math.max(...levels);
   if (french) found.french = french;

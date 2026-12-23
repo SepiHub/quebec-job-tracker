@@ -1,3 +1,4 @@
+import {FIELD_NAMES} from "./background.js";
 import {score, EDUCATION} from "./scoring.js";
 import {readFile, checkText, suggest} from "./cv.js";
 
@@ -151,6 +152,7 @@ function draw() {
 function fillProfile(fresh = []) {
   const p = profile || {years:0, education:0, french:"", english:"", skills:[]}, form = $("profile");
   for (const k of ["years","education","french","english"]) form.elements[k].value = p[k];
+  for (const kind of ["worked", "studied"]) $(kind).replaceChildren(...FIELD_NAMES.map(name => el("label", {}, el("input", {type:"checkbox", name:kind, value:name, checked:!!p.background?.[kind]?.includes(name)}), " " + name)));
   $("skills").replaceChildren(...Object.keys(data.rules.skills).map(s => el("label", {className:fresh.includes(s) ? "fresh" : ""}, el("input", {type:"checkbox", name:"skill", value:s, checked:p.skills.includes(s)}), " " + s)));
 }
 function useProfile(next) { profile = next; const kept = store("profile", profile); drawSaved(); rescore(); draw(); return kept; }
@@ -159,7 +161,7 @@ function drawSaved() {
   const saved = ready() && saving, count = saved && profile.skills.length;
   $("cvTitle").textContent = saved ? "Your CV profile is saved" : "Match jobs with your CV";
   $("cvPick").textContent = saved ? "Use a different CV" : "Choose your CV";
-  $("cvSaved").textContent = saved ? `${count} skill${count === 1 ? "" : "s"} and ${profile.years} year${profile.years === 1 ? "" : "s"} of experience. You don't need to add your CV again in this browser.` : "";
+  $("cvSaved").textContent = saved ? `${count} skill${count === 1 ? "" : "s"} and ${profile.years} year${profile.years === 1 ? "" : "s"} of experience. ${profile.background ? "You don't need to add your CV again in this browser." : "Add your CV once more so your past jobs and studies count too."}` : "";
   $("cvSaved").hidden = $("forget").hidden = !saved;
   $("sample").hidden = $("cvPrivacy").hidden = $("cvTypes").hidden = $("cvPaste").hidden = saved;
 }
@@ -169,12 +171,15 @@ async function readCv(getText) {
   const box = $("cvResult"); box.hidden = false; box.textContent = "Reading…";
   try {
     const found = suggest(await getText(), data.rules), read = [], unread = [];
-    const next = {years:found.years ?? 0, education:found.education ?? 0, french:found.french ?? "", english:found.english ?? "", skills:found.skills};
+    const next = {years:found.years ?? 0, education:found.education ?? 0, french:found.french ?? "", english:found.english ?? "", skills:found.skills, background:found.background};
     const kept = useProfile(next); fillProfile(found.skills);
     for (const [k, name] of [["years","experience"],["education","education"],["french","French"],["english","English"]]) {
       if (found[k] == null) unread.push(name);
       else read.push(k === "years" ? found.years + " years of experience" : name + ": " + $("profile").elements[k].selectedOptions[0].textContent);
     }
+    const {worked, studied} = found.background;
+    if (worked.length) read.push("past work: " + worked.join(", ")); else unread.push("past job fields");
+    if (studied.length) read.push("studies: " + studied.join(", ")); else unread.push("field of study");
     box.textContent = `Found ${found.skills.length} skills. ${read.length ? nice(read.join("; ")) + ". " : ""}${unread.length ? "Not found: " + unread.join(", ") + ". " : ""}Use Edit profile to fix anything it got wrong.${kept ? "" : " This browser is blocking storage, so it will be forgotten when you leave."}`;
   } catch (e) { box.textContent = e.message; }
 }
@@ -190,7 +195,8 @@ const drop = $("drop");
 for (const type of ["dragover", "dragleave", "drop"]) drop.addEventListener(type, e => { e.preventDefault(); drop.classList.toggle("over", type === "dragover"); if (type === "drop" && e.dataTransfer.files[0]) { const f = e.dataTransfer.files[0]; readCv(() => readFile(f)); } });
 $("profile").onsubmit = e => {
   e.preventDefault(); const f = e.target.elements;
-  const kept = useProfile({years:+f.years.value, education:+f.education.value, french:f.french.value, english:f.english.value, skills:[...e.target.querySelectorAll("[name=skill]:checked")].map(x => x.value)});
+  const ticked = name => [...e.target.querySelectorAll(`[name=${name}]:checked`)].map(x => x.value);
+  const kept = useProfile({years:+f.years.value, education:+f.education.value, french:f.french.value, english:f.english.value, skills:ticked("skill"), background:{worked:ticked("worked"), studied:ticked("studied")}});
   openProfile(false); say(kept ? "Profile saved in this browser" : "This browser is blocking storage, so your profile will be forgotten when you leave"); $("fieldsTitle").scrollIntoView({behavior:"smooth"});
 };
 $("clear").onclick = $("forget").onclick = () => { useProfile(null); try { localStorage.removeItem("jobs.profile"); } catch {} fillProfile(); $("cvResult").hidden = true; openProfile(false); say("Profile cleared"); };

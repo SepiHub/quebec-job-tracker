@@ -65,9 +65,12 @@ class Reading(unittest.TestCase):
 
     def test_licensed_jobs_need_the_licence(self):
         nurse = s.analyse(job("Soins aux patients", noc="31301"))
-        self.assertIn(s.NURSING, nurse["skills"])
+        self.assertIn(s.NURSE, nurse["skills"])
         self.assertEqual(nurse["field"], "Health care")
-        self.assertNotIn(s.NURSING, s.analyse(job("Soins aux patients", noc="33102"))["skills"])
+        self.assertNotIn(s.NURSE, s.analyse(job("Travaille avec l'infirmière clinicienne, OIIQ", noc="33102"))["skills"])
+        for noc, licence in {"31301": s.NURSE, "32101": s.PRACTICAL_NURSE, "31302": s.NURSE_PRACTITIONER}.items():
+            found = s.analyse(job("Équipe avec OIIQ, OIIAQ et infirmière praticienne", noc=noc))["skills"]
+            self.assertEqual([name for name in found if name in s.NURSING], [licence])
 
 
 class Fields(unittest.TestCase):

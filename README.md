@@ -17,8 +17,9 @@ education, social services, engineering and industrial automation.
 - **Tracks applications** with a status and notes, kept only in your browser.
 - **Updates itself** every day with GitHub Actions.
 
-**Match %** weighs skills (75), experience (15), education (10) and each required
-language (5), counting only what the ad mentions. A related skill counts half, and
+**Match %** weighs skills (75), past jobs and studies in the same field (25),
+experience (15), education (10) and each required language (5), counting only what
+the ad mentions and the CV shows. A related skill counts half, and
 so does one listed as an asset. **Odds** start from the match and drop for gaps such
 as missing years, education, language or a required licence, like a nurse's. They are a rule of thumb, not a probability.
 
