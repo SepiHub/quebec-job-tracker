@@ -153,7 +153,16 @@ function fillProfile(fresh = []) {
   for (const k of ["years","education","french","english"]) form.elements[k].value = p[k];
   $("skills").replaceChildren(...Object.keys(data.rules.skills).map(s => el("label", {className:fresh.includes(s) ? "fresh" : ""}, el("input", {type:"checkbox", name:"skill", value:s, checked:p.skills.includes(s)}), " " + s)));
 }
-function useProfile(next) { profile = next; const kept = store("profile", profile); rescore(); draw(); return kept; }
+function useProfile(next) { profile = next; const kept = store("profile", profile); drawSaved(); rescore(); draw(); return kept; }
+// On later visits, make it clear that the CV doesn't have to be added again.
+function drawSaved() {
+  const saved = ready() && saving, count = saved && profile.skills.length;
+  $("cvTitle").textContent = saved ? "Your CV profile is saved" : "Match jobs with your CV";
+  $("cvPick").textContent = saved ? "Use a different CV" : "Choose your CV";
+  $("cvSaved").textContent = saved ? `${count} skill${count === 1 ? "" : "s"} and ${profile.years} year${profile.years === 1 ? "" : "s"} of experience. You don't need to add your CV again in this browser.` : "";
+  $("cvSaved").hidden = $("forget").hidden = !saved;
+  $("sample").hidden = $("cvPrivacy").hidden = $("cvTypes").hidden = $("cvPaste").hidden = saved;
+}
 function openProfile(open) { $("profile").hidden = !open; $("showProfile").setAttribute("aria-expanded", open); }
 
 async function readCv(getText) {
@@ -184,12 +193,12 @@ $("profile").onsubmit = e => {
   const kept = useProfile({years:+f.years.value, education:+f.education.value, french:f.french.value, english:f.english.value, skills:[...e.target.querySelectorAll("[name=skill]:checked")].map(x => x.value)});
   openProfile(false); say(kept ? "Profile saved in this browser" : "This browser is blocking storage, so your profile will be forgotten when you leave"); $("fieldsTitle").scrollIntoView({behavior:"smooth"});
 };
-$("clear").onclick = () => { useProfile(null); try { localStorage.removeItem("jobs.profile"); } catch {} fillProfile(); $("cvResult").hidden = true; openProfile(false); say("Profile cleared"); };
+$("clear").onclick = $("forget").onclick = () => { useProfile(null); try { localStorage.removeItem("jobs.profile"); } catch {} fillProfile(); $("cvResult").hidden = true; openProfile(false); say("Profile cleared"); };
 
 try {
   const response = await fetch("data/jobs.json", {cache:"no-cache"});
   if (!response.ok) throw Error(response.status);
   data = await response.json();
-  fillProfile(); rescore(); draw();
+  fillProfile(); drawSaved(); rescore(); draw();
   say(`${data.jobs.length} open jobs, updated ${new Date(data.updated).toLocaleDateString("en-CA", {month:"long", day:"numeric", year:"numeric"})}. ${data.hidden ? data.hidden + " mass-posted ads hidden." : ""}`);
 } catch (error) { say("The jobs could not be loaded. Refresh the page to try again."); console.error(error); }

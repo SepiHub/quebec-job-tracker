@@ -112,6 +112,20 @@ class Site(unittest.TestCase):
             self.assertLessEqual(expected, found, text)
             self.assertFalse(found & {"C#", "SQL", "Python"}, text)
 
+    def test_cv_is_remembered(self):
+        page = self.page
+        self.assertFalse(page.is_visible("#forget"))
+        self.read_cv("cv.docx", docx(FRENCH))
+        page.reload()
+        expect(page.locator("#cvTitle")).to_have_text("Your CV profile is saved")
+        expect(page.locator(".match").first).to_be_visible()
+        self.assertIn("6 years", page.inner_text("#cvSaved"))
+        page.click("#forget")
+        page.reload()
+        expect(page.locator("#cvTitle")).to_have_text("Match jobs with your CV")
+        page.wait_for_selector(".job")
+        self.assertEqual(page.locator(".match").count(), 0)
+
     def test_light_and_dark(self):
         page, theme = self.page, lambda: self.page.evaluate("document.documentElement.dataset.theme")
         for device in ("light", "dark"):

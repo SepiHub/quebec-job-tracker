@@ -18,14 +18,16 @@
   <div class="top"><button id="theme">Dark mode</button><button id="showProfile" aria-expanded="false" aria-controls="profile">Edit profile</button></div>
 </header>
 <div class="panel" id="drop">
-  <h2>Match jobs with your CV</h2>
-  <p class="soft small">Your CV is read inside your browser. It is never uploaded or saved, and only the profile made from it stays in this browser.</p>
+  <h2 id="cvTitle">Match jobs with your CV</h2>
+  <p id="cvSaved" hidden></p>
+  <p class="soft small" id="cvPrivacy">Your CV is read inside your browser. It is never uploaded or saved, and only the profile made from it stays in this browser.</p>
   <div class="actions">
-    <label class="pick">Choose your CV<input id="cvFile" type="file" accept=".pdf,.docx,.txt"></label>
+    <label class="pick"><span id="cvPick">Choose your CV</span><input id="cvFile" type="file" accept=".pdf,.docx,.txt"></label>
     <button id="sample">Try a sample CV</button>
-    <span class="soft small">PDF, Word or text. You can also drop it here.</span>
+    <button id="forget" hidden>Forget my CV</button>
+    <span class="soft small" id="cvTypes">PDF, Word or text. You can also drop it here.</span>
   </div>
-  <details><summary>Paste the text instead</summary><textarea id="cvText" aria-label="CV text"></textarea><button id="cvRead">Read this text</button></details>
+  <details id="cvPaste"><summary>Paste the text instead</summary><textarea id="cvText" aria-label="CV text"></textarea><button id="cvRead">Read this text</button></details>
   <p id="cvResult" role="status" hidden></p>
 </div>
 <form class="panel" id="profile" hidden>
