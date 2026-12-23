@@ -46,6 +46,8 @@ class Reading(unittest.TestCase):
             self.assertEqual(s.place_of(job(city="Laval", source_title=title)), town, title)
         self.assertEqual(s.analyse(job(city="MONTREAL"))["at"], s.analyse(job(city="Montréal"))["at"])
         self.assertIsNone(s.analyse(job(city="Various locations"))["at"])
+        for suburb, city in {"Verdun": "Montréal", "Sainte-Foy": "Québec", "Hull": "Gatineau"}.items():
+            self.assertNotEqual(s.locate(suburb), s.locate(city), suburb)
 
     def test_sector_skills_stay_in_their_field(self):
         text = "Gestion des dépendances npm, Scrum, Lean. Clinique dentaire comme client. Health benefits: Dental plan."
