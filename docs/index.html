@@ -46,15 +46,16 @@
 <div class="panel filters" id="filters">
   <label class="f">Search<input id="q" type="search" placeholder="Title, employer, skill"></label>
   <label class="f">Date posted<select id="days"><option value="999">Any time</option><option value="1">Last 24 hours</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option></select></label>
-  <label class="f">Distance from Lévis<select id="area"><option value="25">Within 25 km</option><option value="50" selected>Within 50 km</option><option value="100">Within 100 km</option><option value="200">Within 200 km</option><option value="all">All of Quebec</option></select></label>
+  <label class="f">Your town<input id="town" type="text" list="towns" autocomplete="off" placeholder="Like Gatineau"></label><datalist id="towns"></datalist>
+  <label class="f"><span id="areaLabel">Distance</span><select id="area"><option value="25">Within 25 km</option><option value="50" selected>Within 50 km</option><option value="100">Within 100 km</option><option value="200">Within 200 km</option><option value="all">All of Quebec</option></select></label>
   <label class="f">Work type<select id="work"><option value="any">Any</option><option value="near">Skip remote jobs</option><option value="flex">Hybrid or remote</option><option value="Remote">Fully remote</option></select></label>
   <label class="f">Odds<select id="odds"><option value="all">Any</option><option value="3">Good</option><option value="2">Fair or better</option><option value="1">Low or better</option></select></label>
   <label class="f"><span id="matchLabel">Match: any</span><input id="match" type="range" min="0" max="95" step="5" value="0" aria-labelledby="matchLabel"></label>
   <label class="f">My list<select id="mine"><option value="open">Not hidden</option><option value="new">Not looked at yet</option><option value="saved">Saved</option><option value="applied">Applied</option><option value="interview">Interview</option><option value="offer">Offer</option><option value="rejected">Rejected</option><option value="hidden">Hidden</option></select></label>
   <label class="f">Sort by<select id="sort"><option value="odds">Best odds</option><option value="match">Match %</option><option value="posted">Newest</option><option value="pay">Pay</option></select></label>
 </div>
-<section aria-labelledby="picksTitle">
-  <h2 id="picksTitle">New and attractive jobs</h2>
+<section id="picksBox" aria-labelledby="picksTitle" hidden>
+  <h2 id="picksTitle">New and attractive jobs for you</h2>
   <div class="soft small" id="picksNote"></div>
   <div class="picks" id="picks"></div>
 </section>

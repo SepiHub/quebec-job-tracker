@@ -16,7 +16,9 @@ education, social services, engineering and industrial automation.
   usual or work from home.
 - **Shows yearly pay** from the ad's hourly rate and weekly hours, and compares it with a year
   of Quebec ads for the same occupation. Ads without pay get an estimate, marked as one.
-- **Filters** by date posted, match %, odds, distance from Lévis and remote work.
+- **Works from any town in Quebec.** Pick yours, or let it read the town from your CV, and
+  distances are measured from there.
+- **Filters** by date posted, match %, odds, distance and remote work.
 - **Searches other sites** for the same field: Indeed, Québec emploi, Jobillico and Desjardins.
 - **Tracks applications** with a status and notes, kept only in your browser.
 - **Updates itself** every day with GitHub Actions.

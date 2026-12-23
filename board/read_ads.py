@@ -6,7 +6,7 @@ import re
 
 from occupations import (ALWAYS_NEEDS, EDUCATION as SCHOOLS, ENGINEER, ENGINEERING, FIELD_OF_CODE, FINANCE, HEALTH,
                          HEALTH_ORDER, NURSE, NURSE_PRACTITIONER, OFFICE, PRACTICAL_NURSE, SOCIAL, TEACHING, TECH)
-from places import km_from_levis
+from places import locate
 
 NURSING = [NURSE, PRACTICAL_NURSE, NURSE_PRACTITIONER]
 
@@ -204,7 +204,7 @@ TECH_CODES = {
     "21221": "Business and systems analysis", "21222": "Business and systems analysis",
 }
 
-LOCAL_TITLE = re.compile(r"Ville de Québec|Quebec City|région de Québec|\bLévis\b", re.I)
+TOWN_TITLE = re.compile(r"(?:Ville|région) de ((?:[A-ZÀ-Ý][\w'’.]*[- ]?)+)")
 # Occupations that need a licence: without it, an application is rarely considered.
 LICENCES = [*NURSING, HEALTH_ORDER, TEACHING, ENGINEER]
 
@@ -280,9 +280,16 @@ def workplace(job):
 
 def place_of(job):
     """The town the work is in. Some firms list their own office instead of the client's."""
-    found = LOCAL_TITLE.search(job.get("source_title") or "")
-    if found:
-        return "Lévis" if "vis" in found[0] else "Québec"
+    title = job.get("source_title") or ""
+    if "Quebec City" in title:
+        return "Québec"
+    found = TOWN_TITLE.search(title)
+    words = found[1].split() if found else []
+    while words:  # "Ville de Québec Analyste" is Québec
+        name = " ".join(words).strip("-. ")
+        if locate(name):
+            return name
+        words.pop()
     return job.get("city") or ""
 
 
@@ -320,7 +327,7 @@ def analyse(job):
         "skills": skills,
         "years": years_needed(job), "education": education_needed(job),
         "french": french, "english": english,
-        "place": town, "km": km_from_levis(town), "work": workplace(job), "field": field,
+        "place": town, "at": locate(town), "work": workplace(job), "field": field,
         "senior": bool(SENIOR.search(own_title)), "intern": bool(INTERN.search(own_title)),
         "certs": sorted(set(CERTS.findall(text))), "certs_optional": bool(OPTIONAL.search(text)),
     }

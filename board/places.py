@@ -1,17 +1,16 @@
-"""Distances from Lévis, using places.json.
+"""Where Quebec's towns are, from docs/data/places.json.
 
-places.json comes from the Canadian Geographical Names Service (Natural Resources
-Canada, Open Government Licence - Canada): {simplified town name: [lat, lon]}.
+The list comes from the Canadian Geographical Names Service (Natural Resources
+Canada, Open Government Licence - Canada), one row per name: [name, latitude,
+longitude], cities first. Names shared by distant places are left out, except where
+job ads clearly mean one of them. The website uses the same file.
 """
 import json
-import math
 import re
 import unicodedata
 from pathlib import Path
 
-# Names shared by several places, where the job ads clearly mean this one.
-MEANT = {"saintlaurent": [45.5, -73.67], "sainthubert": [45.49, -73.42], "saintleonard": [45.59, -73.6],
-         "wendake": [46.86, -71.35], "saintnicolas": [46.7, -71.39]}
+FILE = Path(__file__).parent.parent / "docs" / "data" / "places.json"
 
 
 def simplify(name):
@@ -20,16 +19,10 @@ def simplify(name):
     return re.sub(r"[^a-z0-9]", "", name)
 
 
-PLACES = json.loads(Path(__file__).with_name("places.json").read_text("utf-8"))
-PLACES.update(MEANT)
-LEVIS = PLACES["levis"]
+PLACES = {simplify(name): (name, lat, lon) for name, lat, lon in json.loads(FILE.read_text("utf-8"))}
 
 
-def km_from_levis(town):
-    """Straight-line distance in km, or None for an unknown town."""
-    spot = PLACES.get(simplify(town))
-    if not spot:
-        return None
-    lat1, lon1, lat2, lon2 = map(math.radians, (*LEVIS, *spot))
-    part = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
-    return round(2 * 6371 * math.asin(math.sqrt(part)))
+def locate(town):
+    """[latitude, longitude], or None for an unknown town."""
+    found = PLACES.get(simplify(town))
+    return list(found[1:]) if found else None

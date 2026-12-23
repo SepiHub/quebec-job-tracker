@@ -172,9 +172,40 @@ class Site(unittest.TestCase):
         blocked = self.page.evaluate("fetch('https://example.com/').then(() => false, () => true)")
         self.assertTrue(blocked)
 
+    def test_any_town(self):
+        page = self.page
+        near = lambda: {line.split(" · ")[1] for line in page.locator(".job .facts").all_inner_texts()}
+        page.select_option("#work", "near")
+        for typed, town in {"Montréal": "Montréal", "Gatineau": "Gatineau", "rouyn noranda": "Rouyn-Noranda"}.items():
+            page.fill("#town", typed)
+            page.locator("#q").click()
+            expect(page.locator("#town")).to_have_value(town)
+            page.select_option("#area", "25")
+            self.assertIn(town, near())
+            self.assertNotIn("Québec", near())
+        self.assertIn("Rouyn-Noranda", page.locator("#elsewhere a").first.get_attribute("href"))
+        page.reload()
+        page.wait_for_selector(".job")
+        self.assertEqual(page.input_value("#town"), "Rouyn-Noranda")
+        page.fill("#town", "Atlantis")
+        page.locator("#q").click()
+        expect(page.locator("#town:invalid")).to_have_count(1)
+        page.fill("#town", "")
+        expect(page.locator("#area")).to_be_disabled()
+
+    def test_town_from_cv(self):
+        find = lambda text: self.page.evaluate("async t => { const m = await import('./places.js'); return m.townInCv(await m.loadPlaces(), t)?.name; }", text)
+        for text, town in {"Alex\nGatineau, Québec J8X 1A1": "Gatineau", "12 rue Un, Val-d'Or (Québec)": "Val-d'Or", "Sherbrooke QC": "Sherbrooke",
+                           "Université Laval, Québec": None, "Acme Inc., Québec": None}.items():
+            self.assertEqual(find(text), town, text)
+        self.assertIn("town: Gatineau", self.read_cv("cv.docx", docx("Gatineau, Québec\n" + FRENCH)))
+        self.assertEqual(self.page.input_value("#town"), "Gatineau")
+        self.page.click("#forget")
+        self.assertEqual(self.page.input_value("#town"), "")
+
     def test_new_and_attractive_jobs(self):
         page, day = self.page, lambda ago: (date.today() - timedelta(days=ago)).isoformat()
-        job = {**JOB, "employer": "Acme", "city": "Lévis", "place": "Lévis", "km": 0, "field": "Programming", "expires": None, "url": "https://example.com/",
+        job = {**JOB, "employer": "Acme", "city": "Lévis", "place": "Lévis", "at": [46.758, -71.24], "field": "Programming", "expires": None, "url": "https://example.com/",
                "described": True, "copies": 1, "source": "", "pay_low": 60000, "pay_high": 70000, "pay_guess": False, "rate": None, "hours": None, "versus": 0}
         jobs = [{**job, "id": id, "title": title, "posted": day(ago), **more} for id, (title, ago, more) in enumerate([
             ("Fresh", 1, {"versus": 25}), ("Old", 9, {"versus": 25}), ("Underpaid", 1, {"versus": -30, "work": "Hybrid"}), ("Ordinary", 1, {}),
@@ -186,12 +217,13 @@ class Site(unittest.TestCase):
         page.reload()
         page.wait_for_selector(".job")
         picks = lambda: set(page.locator(".pick-job h3").all_inner_texts())
-        self.assertEqual(picks(), {"Fresh", "Nurse", "Part time", "No pay"})
-        text = page.inner_text("#picks")
-        for expected in ("Pays 25% more than usual", "About $32,760 a year · $21 an hour, 30 hours a week", "Estimated $60,000 to $70,000 a year"):
+        self.assertFalse(page.is_visible("#picksBox"))
+        text = page.inner_text("#list")
+        for expected in ("25% more than usual", "About $32,760 a year · $21 an hour, 30 hours a week", "Estimated $60,000 to $70,000 a year"):
             self.assertIn(expected, text)
         self.read_cv("cv.docx", docx(FRENCH))
         self.assertIn("Fresh", picks())
+        self.assertIn("Pays 25% more than usual", page.inner_text("#picks"))
         self.assertFalse(picks() & {"Nurse", "Old", "Underpaid"})
 
     def test_page(self):
@@ -199,11 +231,14 @@ class Site(unittest.TestCase):
         self.assertEqual(page.locator(".match").count(), 0)
         page.click("#sample")
         page.wait_for_selector(".match")
-        page.select_option("#area", "all")
         everything = count()
         if page.is_visible("#moreFields"):
             page.click("#moreFields")
         self.assertEqual(sum(int(line.split(" of ")[1].split()[0]) for line in page.locator(".field .n").all_inner_texts()), everything)
+        self.assertTrue(page.is_disabled("#area"))
+        page.fill("#town", "sherbrooke")
+        page.locator("#q").click()
+        expect(page.locator("#town")).to_have_value("Sherbrooke")
         for km in (25, 100):
             page.select_option("#area", str(km))
             page.select_option("#work", "near")

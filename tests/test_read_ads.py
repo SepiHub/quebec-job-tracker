@@ -41,10 +41,11 @@ class Reading(unittest.TestCase):
     def test_place_and_distance(self):
         self.assertEqual(s.place_of(job(city="Brossard", source_title="Analyste - Ville de Québec")), "Québec")
         self.assertEqual(s.place_of(job(city="Montréal")), "Montréal")
-        self.assertEqual(s.analyse(job(city="Lévis"))["km"], 0)
-        self.assertLess(s.analyse(job(city="Québec"))["km"], 15)
-        self.assertAlmostEqual(s.analyse(job(city="MONTREAL"))["km"], 230, delta=15)
-        self.assertIsNone(s.analyse(job(city="Various locations"))["km"])
+        for title, town in {"Analyste Ville de Montréal et environ": "Montréal", "Ville de Trois-Rivières Analyste": "Trois-Rivières",
+                            "Ville de Nulle-Part": "Laval", "Analyst, Quebec City": "Québec"}.items():
+            self.assertEqual(s.place_of(job(city="Laval", source_title=title)), town, title)
+        self.assertEqual(s.analyse(job(city="MONTREAL"))["at"], s.analyse(job(city="Montréal"))["at"])
+        self.assertIsNone(s.analyse(job(city="Various locations"))["at"])
 
     def test_sector_skills_stay_in_their_field(self):
         text = "Gestion des dépendances npm, Scrum, Lean. Clinique dentaire comme client. Health benefits: Dental plan."

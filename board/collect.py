@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from build import yearly_pay
 from occupations import FIELD_OF_CODE
-from places import km_from_levis
 
 DB = ROOT / "data" / "live.db"
 SITE = "https://www.jobbank.gc.ca/jobsearch"
@@ -158,8 +157,6 @@ def collect(progress=print, limit=None, minutes=None):
             finished.add(noc)
     waiting = db.execute("SELECT id, city, employer, title FROM live_jobs WHERE detailed = 0"
                          " ORDER BY posted DESC, id DESC").fetchall()
-    # Nearest first, so a run that stops early still covers Lévis.
-    waiting.sort(key=lambda job: distance if (distance := km_from_levis(job["city"])) is not None else 9999)
     stop = time.monotonic() + minutes * 60 if minutes else None
     for count, job in enumerate(waiting[:limit], 1):
         if stop and time.monotonic() > stop:
